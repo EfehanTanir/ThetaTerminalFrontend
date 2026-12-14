@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ThetaPane Terminal — Multi-Asset Portfolio Risk, FRTB ES &amp; Backtesting</title>
+  <meta
+    name="description"
+    content="ThetaPane Institutional Portfolio Risk Terminal: Multi-asset EWMA volatility, correlation matrix, FRTB 99% VaR & 97.5% Expected Shortfall, Kupiec/Christoffersen/Basel backtesting, macro stress testing, and Euler Component VaR."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0f17'/%3E%3Cpath d='M16 6L26 24H6L16 6Z' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M16 6L21 24' stroke='%233c2cff' stroke-width='1.8'/%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="css/terminal.css" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("qp-theme");
+        document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
+      } catch (e) {
+        document.documentElement.dataset.theme = "dark";
+      }
+    })();
+  </script>
+</head>
+<body>
+  <!-- =====================================================================
+       TOP TERMINAL HEADER BAR
+       ===================================================================== -->
+  <header class="tt-topbar">
+    <div class="tt-brand-cluster">
+      <button type="button" id="mobile-sidebar-btn" class="tt-mobile-drawer-btn" aria-label="Toggle Portfolio Builder">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 6h18M3 12h18M3 18h18" stroke-linecap="round" />
+        </svg>
+      </button>
+
+      <a href="../index.html" class="tt-brand" title="ThetaPane Home">
+        <svg width="23" height="23" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <rect x="1" y="1" width="26" height="26" rx="7" fill="#0b0f17" stroke="rgba(255,255,255,0.12)" />
+          <path d="M14 6.2L22.2 20.6H5.8L14 6.2Z" stroke="#ffffff" stroke-width="1.9" stroke-linejoin="round" />
+          <path d="M14 6.2L18.2 20.6" stroke="#6875ff" stroke-width="1.5" />
+        </svg>
+        <span>ThetaPane</span>
+      </a>
+      <span class="tt-brand-sub">terminal.thetapane.com</span>
+
+      <button type="button" id="cmd-palette-btn" class="tt-cmd-trigger" aria-label="Open Command Palette">
+        <span class="tt-kbd">⌘K</span>
+        <span data-i18n="top.cmdPlaceholder">Komut, modül veya varlık ara... (THYAO.IS, Kupiec, FRTB)</span>
+      </button>
+    </div>
+
+    <div class="tt-topbar-right">
+      <button type="button" id="api-contract-btn" class="tt-engine-badge" title="View FastAPI Backend JSON Contract">
+        <span class="tt-status-dot" aria-hidden="true"></span>
+        <span data-i18n="top.apiPreview">ÖNİZLEME VERİSİ · API SÖZLEŞMESİ HAZIR</span>
+      </button>
+
+      <div class="tt-lang-switch" role="group" aria-label="Language Switcher">
+        <button type="button" class="tt-lang-btn is-active" data-lang-btn="tr">TR</button>
+        <button type="button" class="tt-lang-btn" data-lang-btn="en">EN</button>
+      </div>
+
+      <button type="button" id="theme-toggle-btn" class="tt-icon-btn" aria-label="Switch Theme">
+        <svg class="tt-icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+        <svg class="tt-icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+      </button>
+
+      <a href="../index.html" class="tt-home-link">
+        <span data-i18n="top.backLander">thetapane.com</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       MODULE NAVIGATION & GLOBAL RISK ENGINE PARAMETERS
+       ===================================================================== -->
+  <div class="tt-context-bar">
+    <nav class="tt-nav-tabs" role="tablist" aria-label="Terminal Modules">
+      <button type="button" class="tt-nav-tab is-active" data-view-tab="overview" role="tab" aria-selected="true">
+        <span class="tt-tab-num">01</span>
+        <span data-i18n="nav.overview">Volatilite &amp; Korelasyon</span>
+      </button>
+      <button type="button" class="tt-nav-tab" data-view-tab="vares" role="tab" aria-selected="false">
+        <span class="tt-tab-num">02</span>
+        <span data-i18n="nav.vares">VaR &amp; FRTB ES</span>
+      </button>
+      <button type="button" class="tt-nav-tab" data-view-tab="backtest" role="tab" aria-selected="false">
+        <span class="tt-tab-num">03</span>
+        <span data-i18n="nav.backtest">Backtesting &amp; Doğrulama</span>
+      </button>
+      <button type="button" class="tt-nav-tab" data-view-tab="stress" role="tab" aria-selected="false">
+        <span class="tt-tab-num">04</span>
+        <span data-i18n="nav.stress">Stres Testi</span>
+      </button>
+      <button type="button" class="tt-nav-tab" data-view-tab="attribution" role="tab" aria-selected="false">
+        <span class="tt-tab-num">05</span>
+        <span data-i18n="nav.attribution">Risk Katkısı (cVaR)</span>
+      </button>
+      <button type="button" class="tt-nav-tab" data-view-tab="methodology" role="tab" aria-selected="false">
+        <span class="tt-tab-num">06</span>
+        <span data-i18n="nav.methodology">Metodoloji</span>
+      </button>
+    </nav>
+
+    <div class="tt-param-controls">
+      <label class="tt-param-group">
+        <span class="tt-param-label" data-i18n="param.window">PENCERE</span>
+        <select id="param-lookback" class="tt-param-select">
+          <option value="252" selected>252G (1Y)</option>
+          <option value="500">500G (2Y)</option>
+          <option value="1000">1000G (4Y)</option>
+        </select>
+      </label>
+
+      <label class="tt-param-group">
+        <span class="tt-param-label" data-i18n="param.horizon">UFUK</span>
+        <select id="param-horizon" class="tt-param-select">
+          <option value="1" selected>1 Gün</option>
+          <option value="10">10 Gün (FRTB)</option>
+        </select>
+      </label>
+
+      <label class="tt-param-group">
+        <span class="tt-param-label" data-i18n="param.lambda">EWMA λ</span>
+        <select id="param-lambda" class="tt-param-select">
+          <option value="0.94" selected>0.94 (RiskMetrics)</option>
+          <option value="0.90">0.90 (Hızlı Tepki)</option>
+          <option value="0.97">0.97 (Yumuşak)</option>
+        </select>
+      </label>
+
+      <label class="tt-param-group">
+        <span class="tt-param-label" data-i18n="param.bench">BENCHMARK</span>
+        <select id="param-benchmark" class="tt-param-select">
+          <option value="XU100" selected>BIST 100</option>
+          <option value="SPX">S&amp;P 500</option>
+          <option value="MSCI">MSCI World</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MAIN MULTI-PANE TERMINAL WORKSPACE
+       ===================================================================== -->
+  <div class="tt-shell">
+    <!-- ===================================================================
+         PERSISTENT LEFT RAIL: MULTI-ASSET PORTFOLIO BUILDER (TICKER + WEIGHT)
+         =================================================================== -->
+    <aside id="portfolio-sidebar" class="tt-sidebar" aria-label="Portfolio Builder">
+      <!-- Preset Portfolios & Notional Value -->
+      <div class="tt-sidebar-section">
+        <div class="tt-pane-label">
+          <span data-i18n="sb.presets">HAZIR PORTFÖY ŞABLONLARI</span>
+        </div>
+        <div class="tt-preset-bar">
+          <button type="button" class="tt-preset-btn is-active" data-preset="bistGlobal" data-i18n="sb.preset.bistGlobal">
+            BIST &amp; Küresel Çekirdek
+          </button>
+          <button type="button" class="tt-preset-btn" data-preset="bist30" data-i18n="sb.preset.bist30">
+            BIST 30 Endüstri &amp; Banka
+          </button>
+          <button type="button" class="tt-preset-btn" data-preset="usTech" data-i18n="sb.preset.usTech">
+            ABD Teknoloji &amp; Tahvil
+          </button>
+          <button type="button" class="tt-preset-btn" data-preset="allWeather" data-i18n="sb.preset.allWeather">
+            Defansif Çoklu Varlık
+          </button>
+        </div>
+
+        <div class="tt-pane-label" style="margin-top:12px;">
+          <span data-i18n="sb.capital">PORTFÖY BÜYÜKLÜĞÜ &amp; BAZ DÖVİZ</span>
+        </div>
+        <div class="tt-capital-row">
+          <input
+            id="input-notional"
+            type="number"
+            class="tt-input mono"
+            value="10000000"
+            min="1000"
+            step="100000"
+            aria-label="Portfolio Notional Value"
+          />
+          <select id="select-currency" class="tt-select mono" aria-label="Base Currency">
+            <option value="TRY" selected>TRY ₺</option>
+            <option value="USD">USD $</option>
+            <option value="EUR">EUR €</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Add Position (Ticker + Weight) -->
+      <div class="tt-sidebar-section">
+        <div class="tt-pane-label">
+          <span data-i18n="sb.addTitle">POZİSYON EKLE (TICKER + AĞIRLIK %)</span>
+        </div>
+        <form id="add-position-form" class="tt-add-form" autocomplete="off">
+          <input
+            id="add-ticker-input"
+            type="text"
+            list="ticker-suggestions"
+            class="tt-input mono"
+            placeholder="Ticker (örn. TUPRS.IS)"
+            data-i18n-placeholder="sb.tickerPh"
+            required
+          />
+          <datalist id="ticker-suggestions">
+            <option value="THYAO.IS">Türk Hava Yolları (BIST)</option>
+            <option value="ASELS.IS">Aselsan (BIST)</option>
+            <option value="GARAN.IS">Garanti BBVA (BIST)</option>
+            <option value="TUPRS.IS">Tüpraş (BIST)</option>
+            <option value="BIMAS.IS">BİM Mağazalar (BIST)</option>
+            <option value="KCHOL.IS">Koç Holding (BIST)</option>
+            <option value="NVDA">NVIDIA Corp (NASDAQ)</option>
+            <option value="AAPL">Apple Inc (NASDAQ)</option>
+            <option value="MSFT">Microsoft Corp (NASDAQ)</option>
+            <option value="SPY">S&amp;P 500 ETF (NYSE)</option>
+            <option value="SAP.DE">SAP SE (XETRA)</option>
+            <option value="TLT">20+ Yr US Treasury (NASDAQ)</option>
+            <option value="GLD">SPDR Gold Trust (NYSE)</option>
+            <option value="PPF-TR">TEFAS Para Piyasası Fonu</option>
+          </datalist>
+          <input
+            id="add-weight-input"
+            type="number"
+            class="tt-input mono"
+            placeholder="15"
+            value="15"
+            min="0.5"
+            max="100"
+            step="0.5"
+            data-i18n-placeholder="sb.weightPh"
+            required
+          />
+          <button type="submit" class="tt-add-btn" title="Add Position">+</button>
+        </form>
+
+        <div class="tt-Quick-chips" id="quick-ticker-chips">
+          <button type="button" class="tt-ticker-chip" data-quick-add="TUPRS.IS">+TUPRS.IS</button>
+          <button type="button" class="tt-ticker-chip" data-quick-add="GARAN.IS">+GARAN.IS</button>
+          <button type="button" class="tt-ticker-chip" data-quick-add="AAPL">+AAPL</button>
+          <button type="button" class="tt-ticker-chip" data-quick-add="TLT">+TLT</button>
+          <button type="button" class="tt-ticker-chip" data-quick-add="BIMAS.IS">+BIMAS.IS</button>
+        </div>
+      </div>
+
+      <!-- Weight Allocation Bar & Normalize Controls -->
+      <div class="tt-sidebar-section">
+        <div class="tt-weight-bar-head">
+          <span data-i18n="sb.allocTitle">PORTFÖY DAĞILIMI</span>
+          <span id="weight-sum-badge" class="tt-weight-status is-valid">100.0%</span>
+        </div>
+        <div id="stacked-alloc-bar" class="tt-stacked-alloc" aria-hidden="true"></div>
+        <div class="tt-alloc-actions">
+          <button type="button" id="btn-normalize-weights" class="tt-mini-btn" data-i18n="sb.normalize">
+            %100'e Tamamla
+          </button>
+          <button type="button" id="btn-equal-weights" class="tt-mini-btn" data-i18n="sb.equalize">
+            Eşit Dağıt (1/N)
+          </button>
+        </div>
+      </div>
+
+      <!-- Editable Positions List -->
+      <div id="positions-list" class="tt-positions-list"></div>
+
+      <!-- Portfolio Diversification Footer -->
+      <div class="tt-sidebar-foot">
+        <div class="tt-sidebar-foot-row">
+          <span data-i18n="sb.footPositions">Aktif Pozisyon Sayısı</span>
+          <strong id="sb-pos-count" class="mono">6</strong>
+        </div>
+        <div class="tt-sidebar-foot-row">
+          <span data-i18n="sb.footEffN">Efektif Pozisyon (ENB)</span>
+          <strong id="sb-enb" class="mono">4.82</strong>
+        </div>
+        <div class="tt-sidebar-foot-row">
+          <span data-i18n="sb.footDivBenefit">Çeşitlendirme Kazancı</span>
+          <strong id="sb-div-benefit" class="mono qp-up">+28.4%</strong>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===================================================================
+         RIGHT MULTI-PANE ANALYTICAL VIEWS
+         =================================================================== -->
+    <main class="tt-main">
+      <!-- Persistent Active Portfolio Vector Ribbon -->
+      <div class="tt-portfolio-banner">
+        <div class="tt-pbanner-left">
+          <div>
+            <div class="tt-pbanner-title" data-i18n="banner.activePortfolio">Aktif Çoklu-Varlık Portföyü</div>
+            <div style="font-size:11.5px;color:var(--fg-muted);" data-i18n="banner.allEngineNote">
+              Tüm metrikler tekil hisse değil, kovaryans-ağırlıklı birleşik portföy vektörü (w'Σw) üzerinden hesaplanır.
+            </div>
+          </div>
+          <div id="active-portfolio-pills" class="tt-pbanner-pills"></div>
+        </div>
+        <div class="tt-pbanner-right">
+          <div>
+            <span style="color:var(--fg-soft);font-size:10px;display:block;">PORTFÖY DEĞERİ</span>
+            <strong id="banner-notional-val">₺10,000,000</strong>
+          </div>
+          <div>
+            <span style="color:var(--fg-soft);font-size:10px;display:block;">FRTB 97.5% ES</span>
+            <strong id="banner-es-val" class="qp-down">-3.12%</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- =================================================================
+           VIEW 01: VOLATILITY (HIST + EWMA), MAX DD, BETA, SHARPE/SORTINO & CORRELATION
+           ================================================================= -->
+      <section id="view-overview" class="tt-view is-active" aria-label="Volatility and Correlation">
+        <div class="tt-kpi-grid" style="margin-top:14px;">
+          <div class="tt-kpi-card">
+            <span class="tt-kpi-label" data-i18n="ov.kpi.histVol">TARİHSEL VOLATİLİTE (YILLIK)</span>
+            <strong id="kpi-hist-vol" class="tt-kpi-val">19.42%</strong>
+            <span id="kpi-hist-vol-sub" class="tt-kpi-sub">Günlük σ: 1.22%</span>
+          </div>
+          <div class="tt-kpi-card">
+            <span class="tt-kpi-label" data-i18n="ov.kpi.ewmaVol">EWMA VOLATİLİTE (λ SEÇİLİ)</span>
+            <strong id="kpi-ewma-vol" class="tt-kpi-val" style="color:var(--accent-blue);">21.08%</strong>
+            <span id="kpi-ewma-regime" class="tt-kpi-sub">Rejim Oranı: 1.09x</span>
+          </div>
+          <div class="tt-kpi-card">
+            <span class="tt-kpi-label" data-i18n="ov.kpi.maxdd">MAX DRAWDOWN (ZİRVE-DİP)</span>
+            <strong id="kpi-max-dd" class="tt-kpi-val qp-down">-11.84%</strong>
+            <span id="kpi-max-dd-amt" class="tt-kpi-sub">-₺1,184,000</span>
+          </div>
+          <div class="tt-kpi-card">
+            <span class="tt-kpi-label" data-i18n="ov.kpi.beta">PORTFÖY BETA (β)</span>
+            <strong id="kpi-beta" class="tt-kpi-val">0.78</strong>
+            <span id="kpi-beta-sub" class="tt-kpi-sub">vs. BIST 100</span>
+          </div>
+          <div class="tt-kpi-card">
+            <span class="tt-kpi-label" data-i18n="ov.kpi.sharpe">SHARPE ORANI</span>
+            <strong id="kpi-sharpe" class="tt-kpi-val qp-up">1.64</strong>
+            <span class="tt-kpi-sub">Yıllık Riske Göre Getiri</span>
+          </div>
+          <div class="tt-kpi-card">
+            <span class="tt-kpi-label" data-i18n="ov.kpi.sortino">SORTINO ORANI</span>
+            <strong id="kpi-sortino" class="tt-kpi-val qp-up">2.28</strong>
+            <span class="tt-kpi-sub">Aşağı Yönlü Sapma Bazlı</span>
+          </div>
+        </div>
+
+        <div class="tt-grid-equal">
+          <div class="tt-card">
+            <div class="tt-card-head">
+              <div>
+                <h2 class="tt-card-title" data-i18n="ov.volChart.title">Tarihsel vs. EWMA Dinamik Volatilite Rejimi</h2>
+                <p class="tt-card-subtitle" data-i18n="ov.volChart.sub">
+                  Eşit ağırlıklı sabit pencere volatilitesi ile yakın geçmiş şoklarına duyarlı RiskMetrics üstel ağırlıklı (EWMA) volatilite kıyaslaması.
+                </p>
+              </div>
+              <span id="vol-regime-badge" class="tt-badge">EWMA λ = 0.94</span>
+            </div>
+            <div id="chart-volatility" class="tt-chart-box"></div>
+          </div>
+
+          <div class="tt-card">
+            <div class="tt-card-head">
+              <div>
+                <h2 class="tt-card-title" data-i18n="ov.ddChart.title">Underwater Max Drawdown Eğrisi</h2>
+                <p class="tt-card-subtitle" data-i18n="ov.ddChart.sub">
+                  Portföy birikimli zirvesinden (High-Water Mark) yüzde geri çekilme derinliği ve toparlanma süresi.
+                </p>
+              </div>
+              <span class="tt-badge">HIGH-WATER MARK</span>
+            </div>
+            <div id="chart-drawdown" class="tt-chart-box"></div>
+          </div>
+        </div>
+
+        <div class="tt-grid-2">
+          <div class="tt-card">
+            <div class="tt-card-head">
+              <div>
+                <h2 class="tt-card-title" data-i18n="ov.corr.title">Varlıklar Arası Korelasyon Matrisi (USD-Düzeltilmiş)</h2>
+                <p class="tt-card-subtitle" data-i18n="ov.corr.sub">
+                  Portföydeki pozisyonların ikili doğrusal korelasyon ısı haritası; pozitif kümelenmeler çeşitlendirme kalkanını zayıflatır.
+                </p>
+              </div>
+              <span id="corr-div-badge" class="tt-badge tt-badge--green">ÇEŞİTLENDİRME ÇARPANI: 1.39x</span>
+            </div>
+            <div id="corr-matrix-container" class="tt-table-wrap"></div>
+          </div>
+
+          <div class="tt-card">
+            <div class="tt-card-head">
+              <div>
+                <h2 class="tt-card-title" data-i18n="ov.moments.title">Portföy Dağılım Momentleri &amp; Uyum İstatistikleri</h2>
+                <p class="tt-card-subtitle" data-i18n="ov.moments.sub">
+                  Normal dağılımdan sapma göstergeleri ve benchmark duyarlılık özeti.
+                </p>
+              </div>
+            </div>
+            <div class="tt-table-wrap">
+              <table class="tt-table">
+                <tbody id="moments-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           VIEW 02: VaR & EXPECTED SHORTFALL (HIST, PARAM, MONTE CARLO · FRTB 99% VaR / 97.5% ES)
+           ================================================================= -->
+      <section id="view-vares" class="tt-view" aria-label="VaR and Expected Shortfall">
+        <div class="tt-card" style="margin-top:14px;">
+          <div class="tt-card-head">
+            <div>
+              <span class="tt-badge tt-badge--frtb" data-i18n="var.bannerTag">
+                BASEL III / FRTB STANDARDI: %99 VaR &amp; %97,5 EXPECTED SHORTFALL
+              </span>
+              <h2 class="tt-card-title" style="margin-top:8px;font-size:17px;" data-i18n="var.title">
+                Üçlü Motor Yan Yana: Tarihsel, Parametrik ve Monte Carlo
+              </h2>
+              <p class="tt-card-subtitle" data-i18n="var.sub">
+                FRTB (Fundamental Review of the Trading Book) çerçevesinde %99 VaR eşiği ile kalın kuyruk ortalamasını yakalayan %97,5 ES yan yana ölçülür.
+              </p>
+            </div>
+            <div id="frtb-tail-gap-callout" class="tt-badge tt-badge--yellow"></div>
+          </div>
+
+          <!-- Side-by-Side 3 Engines -->
+          <div class="tt-grid-3">
+            <!-- 1. Historical Simulation -->
+            <article class="tt-model-card">
+              <div>
+                <div class="tt-pane-label" style="margin-bottom:4px;">
+                  <span>ENGINE 01 · NON-PARAMETRIC</span>
+                  <span>EMPIRICAL</span>
+                </div>
+                <h3 class="tt-card-title" data-i18n="var.m.hist">Tarihsel Simülasyon</h3>
+                <p class="tt-card-subtitle" data-i18n="var.m.histDesc">
+                  Parametrik dağılım varsayımı yapmadan gerçekleşmiş portföy getiri serisinin ampirik sol kuyruk kantilleri.
+                </p>
+              </div>
+              <div class="tt-model-metrics">
+                <div class="tt-metric-tile">
+                  <small>99% VaR</small>
+                  <strong id="m-hist-var99" class="qp-down">-2.84%</strong>
+                  <span id="m-hist-var99-amt">-₺284,000</span>
+                </div>
+                <div class="tt-metric-tile">
+                  <small>97.5% ES (FRTB)</small>
+                  <strong id="m-hist-es975" class="qp-down">-3.06%</strong>
+                  <span id="m-hist-es975-amt">-₺306,000</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- 2. Parametric (Variance-Covariance) -->
+            <article class="tt-model-card">
+              <div>
+                <div class="tt-pane-label" style="margin-bottom:4px;">
+                  <span>ENGINE 02 · GAUSSIAN</span>
+                  <span>w'Σw ANALYTIC</span>
+                </div>
+                <h3 class="tt-card-title" data-i18n="var.m.param">Parametrik (Varyans-Kovaryans)</h3>
+                <p class="tt-card-subtitle" data-i18n="var.m.paramDesc">
+                  w'Σw matrisinden analitik Normal / Cornish-Fisher tahmini; hızlıdır ancak kalın kuyrukları eksik fiyatlayabilir.
+                </p>
+              </div>
+              <div class="tt-model-metrics">
+                <div class="tt-metric-tile">
+                  <small>99% VaR (z=2.33)</small>
+                  <strong id="m-param-var99" class="qp-down">-2.42%</strong>
+                  <span id="m-param-var99-amt">-₺242,000</span>
+                </div>
+                <div class="tt-metric-tile">
+                  <small>97.5% ES (FRTB)</small>
+                  <strong id="m-param-es975" class="qp-down">-2.43%</strong>
+                  <span id="m-param-es975-amt">-₺243,000</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- 3. Monte Carlo (10,000 Paths · Fat-Tailed Student-t) -->
+            <article class="tt-model-card is-featured">
+              <div>
+                <div class="tt-pane-label" style="margin-bottom:4px;">
+                  <span style="color:var(--accent-blue);">ENGINE 03 · CHOLESKY 10K</span>
+                  <span>STUDENT-t (ν=5)</span>
+                </div>
+                <h3 class="tt-card-title" data-i18n="var.m.mc">Monte Carlo (10.000 Yol · Student-t)</h3>
+                <p class="tt-card-subtitle" data-i18n="var.m.mcDesc">
+                  Cholesky ayrıştırmalı çok değişkenli kalın kuyruklu (ν=5) stokastik simülasyon; uç şokları en gerçekçi yakalayan motor.
+                </p>
+              </div>
+              <div class="tt-model-metrics">
+                <div class="tt-metric-tile">
+                  <small>99% VaR</small>
+                  <strong id="m-mc-var99" class="qp-down">-2.98%</strong>
+                  <span id="m-mc-var99-amt">-₺298,000</span>
+                </div>
+                <div class="tt-metric-tile">
+                  <small>97.5% ES (FRTB)</small>
+                  <strong id="m-mc-es975" class="qp-down">-3.38%</strong>
+                  <span id="m-mc-es975-amt">-₺338,000</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Interactive Return Density Chart -->
+        <div class="tt-card">
+          <div class="tt-card-head">
+            <div>
+              <h3 class="tt-card-title" data-i18n="var.distChart.title">
+                Portföy Getiri Yoğunluğu: %99 VaR Kesiti &amp; %97,5 FRTB ES Kuyruk Bölgesi
+              </h3>
+              <p class="tt-card-subtitle" data-i18n="var.distChart.sub">
+                Normal çan eğrisi ile kalın kuyruklu ampirik/Monte Carlo dağılımı arasındaki sol kuyruk farkı (Tail Gap).
+              </p>
+            </div>
+            <div class="tt-seg-group" id="var-chart-model-tabs">
+              <button type="button" class="tt-seg-btn is-active" data-var-focus="mc">Monte Carlo (10k)</button>
+              <button type="button" class="tt-seg-btn" data-var-focus="hist">Historical</button>
+              <button type="button" class="tt-seg-btn" data-var-focus="param">Parametric</button>
+            </div>
+          </div>
+          <div id="chart-var-density" class="tt-chart-box"></div>
+        </div>
+
+        <!-- Full Side-by-Side Quantile Table -->
+        <div class="tt-card">
+          <div class="tt-card-head">
+            <h3 class="tt-card-title" data-i18n="var.compTable.title">Detaylı Kantil &amp; Ufuk Karşılaştırma Tablosu</h3>
+            <span class="tt-badge">SUB-ADDITIVE COHERENT RISK MEASURE (ES)</span>
+          </div>
+          <div class="tt-table-wrap">
+            <table class="tt-table">
+              <thead>
+                <tr id="var-table-head"></tr>
+              </thead>
+              <tbody id="var-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           VIEW 03: BACKTESTING (KUPIEC POF, CHRISTOFFERSEN, BASEL TRAFFIC LIGHT)
+           ================================================================= -->
+      <section id="view-backtest" class="tt-view" aria-label="VaR Backtesting and Validation">
+        <div class="tt-card" style="margin-top:14px;">
+          <div class="tt-card-head">
+            <div>
+              <span class="tt-badge tt-badge--frtb" data-i18n="bt.badge">MODEL DOĞRULAMA &amp; DÜZENLEYİCİ DENETİM</span>
+              <h2 class="tt-card-title" style="margin-top:8px;font-size:17px;" data-i18n="bt.title">
+                VaR Geriye Dönük Doğrulama (Backtesting · 250 İş Günü)
+              </h2>
+              <p class="tt-card-subtitle" data-i18n="bt.sub">
+                VaR hesaplamak kolaydır; modeli doğrulayan şey gerçekleşen P&amp;L aşımlarının sıklığı (Kupiec) ve ardışık kümelenmemesidir (Christoffersen).
+              </p>
+            </div>
+            <div class="tt-seg-group" id="bt-model-tabs">
+              <button type="button" class="tt-seg-btn is-active" data-bt-model="mc">Monte Carlo + EWMA</button>
+              <button type="button" class="tt-seg-btn" data-bt-model="hist">Tarihsel (250G)</button>
+              <button type="button" class="tt-seg-btn" data-bt-model="param">Parametrik (Sabit Normal)</button>
+            </div>
+          </div>
+
+          <!-- Top 3 Validation Cards: Basel Traffic Light + Kupiec + Christoffersen -->
+          <div class="tt-grid-3">
+            <!-- 1. Basel Traffic Light -->
+            <div class="tt-card" style="background:var(--bg-elevated);">
+              <div class="tt-card-head">
+                <h3 class="tt-card-title" data-i18n="bt.traffic.title">Basel Trafik Işığı Sınıflandırması (%99 VaR · 250 Gün)</h3>
+                <span id="bt-zone-badge" class="tt-badge tt-badge--green">YEŞİL BÖLGE</span>
+              </div>
+              <div class="tt-traffic-card">
+                <div class="tt-traffic-housing" aria-label="Basel Traffic Light Indicator">
+                  <span id="lamp-red" class="tt-lamp tt-lamp--red"></span>
+                  <span id="lamp-yellow" class="tt-lamp tt-lamp--yellow"></span>
+                  <span id="lamp-green" class="tt-lamp tt-lamp--green is-lit"></span>
+                </div>
+                <div>
+                  <div class="mono" style="font-size:24px;font-weight:700;" id="bt-breach-count">3 / 250 Gün</div>
+                  <div class="mono" style="font-size:11.5px;color:var(--fg-muted);" id="bt-obs-rate">Gözlenen Aşım: %1.20 (Beklenen: %1.00)</div>
+                  <div class="mono" style="font-size:11.5px;margin-top:5px;" id="bt-basel-mult">Basel Sermaye Çarpanı: k = 3.00 (+0.00 ceza)</div>
+                </div>
+              </div>
+              <div class="tt-zone-scale">
+                <div class="tt-zone-step" style="border-color:var(--up-border);">
+                  <strong class="qp-up">0–4 Aşım</strong>
+                  <div style="color:var(--fg-soft);">Yeşil (k=3.00)</div>
+                </div>
+                <div class="tt-zone-step" style="border-color:var(--warn-border);">
+                  <strong class="qp-warn">5–9 Aşım</strong>
+                  <div style="color:var(--fg-soft);">Sarı (+0.4..0.85)</div>
+                </div>
+                <div class="tt-zone-step" style="border-color:var(--down-border);">
+                  <strong class="qp-down">10+ Aşım</strong>
+                  <div style="color:var(--fg-soft);">Kırmızı (k=4.00)</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Kupiec POF Test -->
+            <div class="tt-card" style="background:var(--bg-elevated);">
+              <div class="tt-card-head">
+                <div>
+                  <h3 class="tt-card-title" data-i18n="bt.kupiec.title">Kupiec POF Testi (Koşulsuz Kapsama · LR_uc)</h3>
+                  <p class="tt-card-subtitle" data-i18n="bt.kupiec.sub">
+                    H₀: Gözlenen aşım oranı beklenen %1.0 (α = 0.01) oranına istatistiksel olarak eşittir.
+                  </p>
+                </div>
+                <span id="bt-kupiec-verdict" class="tt-badge tt-badge--green">H₀ KABUL (PASS)</span>
+              </div>
+              <div class="tt-stat-grid">
+                <div class="tt-metric-tile">
+                  <small>LR_uc İSTATİSTİĞİ</small>
+                  <strong id="bt-lr-uc">0.095</strong>
+                  <span>Kritik χ²(1): 3.841</span>
+                </div>
+                <div class="tt-metric-tile">
+                  <small>KUPIEC p-DEĞERİ</small>
+                  <strong id="bt-pval-uc" class="qp-up">0.758</strong>
+                  <span>Eşik: p &gt; 0.05</span>
+                </div>
+              </div>
+              <p id="bt-kupiec-note" style="margin:0;font-size:12px;color:var(--fg-muted);"></p>
+            </div>
+
+            <!-- 3. Christoffersen Independence & Conditional Coverage -->
+            <div class="tt-card" style="background:var(--bg-elevated);">
+              <div class="tt-card-head">
+                <div>
+                  <h3 class="tt-card-title" data-i18n="bt.christ.title">Christoffersen Bağımsızlık &amp; Koşullu Kapsama (LR_ind / LR_cc)</h3>
+                  <p class="tt-card-subtitle" data-i18n="bt.christ.sub">
+                    H₀: VaR aşımları zamana yayılı ve birbirinden bağımsızdır (ardışık günlerde kümelenmez).
+                  </p>
+                </div>
+                <span id="bt-christ-verdict" class="tt-badge tt-badge--green">BAĞIMSIZ (PASS)</span>
+              </div>
+              <div class="tt-stat-grid">
+                <div class="tt-metric-tile">
+                  <small>LR_ind (BAĞIMSIZLIK)</small>
+                  <strong id="bt-lr-ind">0.073</strong>
+                  <span id="bt-pval-ind">p = 0.787 · χ²(1)&lt;3.84</span>
+                </div>
+                <div class="tt-metric-tile">
+                  <small>LR_cc (BİRLEŞİK)</small>
+                  <strong id="bt-lr-cc">0.168</strong>
+                  <span id="bt-pval-cc">p = 0.919 · χ²(2)&lt;5.99</span>
+                </div>
+              </div>
+              <table class="tt-transition-matrix" aria-label="Christoffersen Markov Transition Counts">
+                <thead>
+                  <tr>
+                    <th>GEÇİŞ MATRİSİ</th>
+                    <th>Bugün Normal (0)</th>
+                    <th>Bugün Aşım (1)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>Dün Normal (0)</th>
+                    <td id="bt-n00">243</td>
+                    <td id="bt-n01">3</td>
+                  </tr>
+                  <tr>
+                    <th>Dün Aşım (1)</th>
+                    <td id="bt-n10">3</td>
+                    <td id="bt-n11" style="font-weight:700;">0</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 250D Daily Realized P&L vs Dynamic 99% VaR Chart -->
+        <div class="tt-card">
+          <div class="tt-card-head">
+            <div>
+              <h3 class="tt-card-title" data-i18n="bt.chart.title">Günlük Gerçekleşen Portföy P&amp;L vs. Dinamik %99 VaR Zarfı (250G)</h3>
+              <p class="tt-card-subtitle" data-i18n="bt.chart.sub">
+                Kırmızı işaretli barlar gerçekleşen kaybın öngörülen %99 VaR sınırını deldiği istisna (breach) günlerini gösterir.
+              </p>
+            </div>
+          </div>
+          <div id="chart-backtest" class="tt-chart-box"></div>
+        </div>
+
+        <!-- Side-by-Side Tri-Model Backtesting Scorecard -->
+        <div class="tt-card">
+          <div class="tt-card-head">
+            <h3 class="tt-card-title" data-i18n="bt.compareModels">Üç Modelin Backtest Karnesi (Yan Yana)</h3>
+          </div>
+          <div class="tt-table-wrap">
+            <table class="tt-table">
+              <thead>
+                <tr id="bt-scorecard-head"></tr>
+              </thead>
+              <tbody id="bt-scorecard-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           VIEW 04: STRESS TESTING (2008, MAR 2020, 2022 RATE SHOCK & CUSTOM SCENARIO)
+           ================================================================= -->
+      <section id="view-stress" class="tt-view" aria-label="Portfolio Stress Testing">
+        <div class="tt-card" style="margin-top:14px;">
+          <div class="tt-card-head">
+            <div>
+              <h2 class="tt-card-title" style="font-size:17px;" data-i18n="st.title">
+                Tarihsel Kriz Rejimleri &amp; Özel Makro Senaryo Oluşturucu
+              </h2>
+              <p class="tt-card-subtitle" data-i18n="st.sub">
+                Normal piyasa korelasyonlarının çöktüğü 2008, Mart 2020 ve 2022 şoklarını veya kendi makro/varlık senaryonuzu portföye uygulayın.
+              </p>
+            </div>
+          </div>
+
+          <div id="stress-scenario-cards" class="tt-scenario-cards">
+            <button type="button" class="tt-scenario-btn is-active" data-scenario="gfc2008">
+              <span class="tt-scenario-era">EYL – KAS 2008 · LEHMAN</span>
+              <span class="tt-scenario-name" id="st-label-2008">2008 Küresel Finans Krizi</span>
+              <span class="tt-scenario-impact qp-down" id="st-val-2008">-38.4%</span>
+            </button>
+            <button type="button" class="tt-scenario-btn" data-scenario="covid2020">
+              <span class="tt-scenario-era">ŞUB – MAR 2020 · VIX 82</span>
+              <span class="tt-scenario-name" id="st-label-2020">Mart 2020 COVID-19 Şoku</span>
+              <span class="tt-scenario-impact qp-down" id="st-val-2020">-25.1%</span>
+            </button>
+            <button type="button" class="tt-scenario-btn" data-scenario="rates2022">
+              <span class="tt-scenario-era">2022 · FED +425 BP ŞOKU</span>
+              <span class="tt-scenario-name" id="st-label-2022">2022 Küresel Faiz Şoku</span>
+              <span class="tt-scenario-impact qp-down" id="st-val-2022">-11.6%</span>
+            </button>
+            <button type="button" class="tt-scenario-btn" data-scenario="custom">
+              <span class="tt-scenario-era">KULLANICI FAKTÖR MODELİ</span>
+              <span class="tt-scenario-name" id="st-label-custom">Özel Stres Senaryosu</span>
+              <span class="tt-scenario-impact qp-warn" id="st-val-custom">-16.8%</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="tt-grid-2">
+          <!-- Custom Shock Builder -->
+          <div class="tt-card">
+            <div class="tt-card-head">
+              <div>
+                <h3 class="tt-card-title" data-i18n="st.custom.title">
+                  Kullanıcının Kendi Senaryosu (Faktör &amp; Makro Şok Tasarımcısı)
+                </h3>
+                <p class="tt-card-subtitle" data-i18n="st.custom.sub">
+                  Kaydırıcıları hareket ettirdiğinizde portföydeki her varlık kendi beta, faiz/dürasyon ve döviz çarpanına göre anlık yeniden fiyatlanır.
+                </p>
+              </div>
+              <button type="button" id="btn-reset-stress" class="tt-mini-btn" style="flex:0 0 auto;padding:0 10px;" data-i18n="st.resetCustom">
+                Şokları Sıfırla
+              </button>
+            </div>
+
+            <div class="tt-slider-group">
+              <div class="tt-shock-row">
+                <div class="tt-shock-head">
+                  <span data-i18n="st.s.eqGlobal">Küresel / ABD Hisse Şoku (SPX · NASDAQ)</span>
+                  <strong id="lbl-shock-eqGlobal" class="qp-down">-18%</strong>
+                </div>
+                <input id="slider-eqGlobal" type="range" class="tt-shock-slider" min="-50" max="25" step="1" value="-18" />
+              </div>
+
+              <div class="tt-shock-row">
+                <div class="tt-shock-head">
+                  <span data-i18n="st.s.eqBist">BIST Endeks Şoku (XU100)</span>
+                  <strong id="lbl-shock-eqBist" class="qp-down">-22%</strong>
+                </div>
+                <input id="slider-eqBist" type="range" class="tt-shock-slider" min="-50" max="25" step="1" value="-22" />
+              </div>
+
+              <div class="tt-shock-row">
+                <div class="tt-shock-head">
+                  <span data-i18n="st.s.rates">Faiz / Tahvil Getiri Eğrisi Şoku (bps)</span>
+                  <strong id="lbl-shock-rates">+200 bps</strong>
+                </div>
+                <input id="slider-rates" type="range" class="tt-shock-slider" min="-250" max="500" step="25" value="200" />
+              </div>
+
+              <div class="tt-shock-row">
+                <div class="tt-shock-head">
+                  <span data-i18n="st.s.fx">Kur Şoku (USD/TRY &amp; Gelişen Kur Sepeti)</span>
+                  <strong id="lbl-shock-fx">+15%</strong>
+                </div>
+                <input id="slider-fx" type="range" class="tt-shock-slider" min="-25" max="50" step="1" value="15" />
+              </div>
+
+              <div class="tt-shock-row">
+                <div class="tt-shock-head">
+                  <span data-i18n="st.s.corr">Stres Korelasyon Sıkışması (ρ → 1 Yakınsaması)</span>
+                  <strong id="lbl-shock-corr">0.85</strong>
+                </div>
+                <input id="slider-corr" type="range" class="tt-shock-slider" min="0" max="1" step="0.05" value="0.85" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Scenario Output & Position Waterfall -->
+          <div class="tt-card">
+            <div class="tt-card-head">
+              <div>
+                <h3 class="tt-card-title" id="active-stress-title" data-i18n="st.breakdown.title">
+                  Stres Altında Pozisyon Bazlı P&amp;L Katkısı
+                </h3>
+                <p class="tt-card-subtitle" id="active-stress-summary"></p>
+              </div>
+              <span id="active-stress-badge" class="tt-badge tt-badge--red"></span>
+            </div>
+
+            <div class="tt-kpi-grid-4">
+              <div class="tt-metric-tile">
+                <small>STRES P&amp;L (%)</small>
+                <strong id="st-kpi-pct" class="qp-down">-38.4%</strong>
+              </div>
+              <div class="tt-metric-tile">
+                <small>PARASAL ETKİ</small>
+                <strong id="st-kpi-amt" class="qp-down">-₺3.84M</strong>
+              </div>
+              <div class="tt-metric-tile">
+                <small>STRES FRTB ES</small>
+                <strong id="st-kpi-es" class="qp-down">-4.92%</strong>
+              </div>
+              <div class="tt-metric-tile">
+                <small>STRES YILLIK VOL</small>
+                <strong id="st-kpi-vol">31.2%</strong>
+              </div>
+            </div>
+
+            <div class="tt-table-wrap">
+              <table class="tt-table">
+                <thead>
+                  <tr id="stress-table-head"></tr>
+                </thead>
+                <tbody id="stress-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           VIEW 05: RISK CONTRIBUTION / COMPONENT VaR ("Riskin %40'ı şu pozisyondan geliyor")
+           ================================================================= -->
+      <section id="view-attribution" class="tt-view" aria-label="Component VaR and Risk Attribution">
+        <!-- Headline Natural-Language Risk Concentration Banner -->
+        <div class="tt-hero-callout" style="margin-top:14px;">
+          <div>
+            <span class="tt-badge tt-badge--frtb" data-i18n="rc.badge">
+              EULER RİSK AYRIŞTIRMASI (Σ Component VaR = Toplam Portföy VaR)
+            </span>
+            <h2 id="rc-headline-text" class="tt-callout-headline">
+              Portföy riskinin %41.8'i THYAO.IS pozisyonundan geliyor.
+            </h2>
+            <p id="rc-sub-text" class="tt-callout-desc"></p>
+          </div>
+          <div style="display:flex;gap:14px;font-family:var(--font-mono);">
+            <div class="tt-metric-tile">
+              <small>TEKİL VaR TOPLAMI</small>
+              <strong id="rc-undiv-var">-4.12%</strong>
+            </div>
+            <div class="tt-metric-tile">
+              <small>PORTFÖY VaR (ÇEŞİTLENDİRİLMİŞ)</small>
+              <strong id="rc-div-var" class="qp-up">-2.98%</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="tt-grid-2">
+          <!-- Weight vs % Risk Contribution Dual Horizontal Bars -->
+          <div class="tt-card">
+            <div class="tt-card-head">
+              <div>
+                <h3 class="tt-card-title" data-i18n="rc.chart.title">
+                  Sermaye Ağırlığı (%w) vs. Toplam Riske Katkı (%Component VaR)
+                </h3>
+                <p class="tt-card-subtitle" data-i18n="rc.chart.sub">
+                  Bir pozisyonun kırmızı risk çubuğu mavi ağırlık çubuğunu aşıyorsa portföyde orantısız risk yoğunlaşması üretiyor demektir.
+                </p>
+              </div>
+            </div>
+            <div id="chart-attribution-bars"></div>
+          </div>
+
+          <!-- Euler Component / Marginal / Incremental VaR Table -->
+          <div class="tt-card">
+            <div class="tt-card-head">
+              <div>
+                <h3 class="tt-card-title" data-i18n="rc.table.title">
+                  Pozisyon Bazlı Component VaR, Marginal VaR ve Incremental VaR Tablosu
+                </h3>
+                <p class="tt-card-subtitle" data-i18n="rc.table.sub">
+                  Marginal VaR %1 ek alımın etkisini; Incremental VaR ise pozisyon tamamen kapatıldığında toplam VaR'daki net düşüşü verir.
+                </p>
+              </div>
+            </div>
+            <div class="tt-table-wrap">
+              <table class="tt-table">
+                <thead>
+                  <tr id="rc-table-head"></tr>
+                </thead>
+                <tbody id="rc-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           VIEW 06: METHODOLOGY (FORMULAS, ASSUMPTIONS, WHERE IT BREAKS, DATA SOURCES)
+           ================================================================= -->
+      <section id="view-methodology" class="tt-view" aria-label="Risk Methodology and Limitations">
+        <div class="tt-card" style="margin-top:14px;">
+          <div class="tt-card-head">
+            <div>
+              <h2 class="tt-card-title" style="font-size:18px;" data-i18n="me.title">
+                Kantitatif Metodoloji, Formüller ve Model Sınırları
+              </h2>
+              <p class="tt-card-subtitle" data-i18n="me.sub">
+                ThetaPane Terminal motorunun matematiksel tanımı, istatistiksel varsayımları, kriz anlarında modellerin nerede patladığı ve veri mimarisi.
+              </p>
+            </div>
+            <span class="tt-badge">THETAPANE QUANT SPEC v1.0</span>
+          </div>
+        </div>
+
+        <!-- 01. Mathematical Formulas -->
+        <div class="tt-card">
+          <h3 class="tt-card-title" data-i18n="me.sec1">01 · Matematiksel Formüller</h3>
+          <div id="methodology-formulas" class="tt-meth-grid"></div>
+        </div>
+
+        <!-- 02. Core Assumptions & 04. Data Sources -->
+        <div class="tt-meth-grid">
+          <div class="tt-card">
+            <h3 class="tt-card-title" data-i18n="me.sec2">02 · Temel İstatistiksel Varsayımlar</h3>
+            <div id="methodology-assumptions" style="display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--fg-muted);"></div>
+          </div>
+
+          <div class="tt-card">
+            <h3 class="tt-card-title" data-i18n="me.sec4">04 · Veri Kaynağı, Senkronizasyon &amp; Backend API Mimarisi</h3>
+            <div id="methodology-datasources" style="display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--fg-muted);"></div>
+          </div>
+        </div>
+
+        <!-- 03. Where the Model Breaks Down -->
+        <div class="tt-card">
+          <div class="tt-card-head">
+            <h3 class="tt-card-title" data-i18n="me.sec3">03 · Model Nerede Patlar? (Gerçekçi Risk Masası Eleştirisi)</h3>
+            <span class="tt-badge tt-badge--red">TAIL &amp; REGIME LIMITATIONS</span>
+          </div>
+          <div id="methodology-failures" class="tt-failure-list"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =====================================================================
+       COMMAND PALETTE MODAL (⌘K / Ctrl+K)
+       ===================================================================== -->
+  <div id="cmd-modal" class="tt-modal-backdrop" role="dialog" aria-modal="true" aria-label="Command Palette">
+    <div class="tt-modal">
+      <div class="tt-cmd-input-wrap">
+        <span class="mono" style="color:var(--fg-soft);">⌘K</span>
+        <input
+          id="cmd-search-input"
+          type="text"
+          class="tt-cmd-input"
+          placeholder="Modül aç, şablon yükle veya portföye hızlı ticker ekle..."
+          autocomplete="off"
+        />
+        <button type="button" id="cmd-close-btn" class="tt-mini-btn" style="flex:0 0 auto;padding:0 9px;">ESC</button>
+      </div>
+      <div id="cmd-results-list" class="tt-cmd-list"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       FASTAPI BACKEND JSON CONTRACT PREVIEW MODAL
+       ===================================================================== -->
+  <div id="api-modal" class="tt-modal-backdrop" role="dialog" aria-modal="true" aria-label="Backend API JSON Contract">
+    <div class="tt-modal" style="max-width:740px;">
+      <div class="tt-card-head" style="padding:14px 16px;border-bottom:1px solid var(--border);">
+        <div>
+          <h3 class="tt-card-title" data-i18n="api.modalTitle">
+            Frontend → FastAPI Backend JSON Sözleşmesi (api.thetapane.com)
+          </h3>
+          <p class="tt-card-subtitle" data-i18n="api.modalSub">
+            Şu an arayüz istemci-içi önizleme adaptörüyle çalışmaktadır. Backend motoru yazıldığında aşağıdaki birebir JSON şeması ile bağlanacaktır.
+          </p>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="btn-copy-api-json" class="tt-mini-btn" style="padding:0 10px;" data-i18n="common.copyJson">
+            JSON Şemasını Kopyala
+          </button>
+          <button type="button" id="api-close-btn" class="tt-mini-btn" style="padding:0 10px;" data-i18n="common.close">
+            Kapat
+          </button>
+        </div>
+      </div>
+      <pre id="api-json-pre" class="tt-code-pre"></pre>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/i18n-terminal.js"></script>
+  <script src="js/mock-engine.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
