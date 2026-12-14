@@ -652,7 +652,7 @@
         compVarPct,
         compVarAmt,
         marginalVarPct,
-        incVarPct: Math.max(0, incVarPct),
+        incVarPct,
         standaloneVarPct,
         concentrationRatio: (pctContrib * 100) / Math.max(0.1, a.w * 100)
       };

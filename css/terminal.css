@@ -11,25 +11,28 @@ html[data-theme="dark"] {
   --bg-hover: #161619;
   --bg-selected: #18181C;
   --fg: #F4F4F5;
-  --fg-muted: #71717A;
-  --fg-soft: #52525B;
+  --fg-muted: #A1A1AA;
+  --fg-soft: #8E8E93;
   --border: #222225;
   --border-subtle: #1A1A1D;
-  --border-strong: #34343A;
+  --border-strong: #3F3F46;
   --accent: #E4E4E7;
+  --btn-active-bg: #27272A;
+  --btn-active-border: #3F3F46;
+  --btn-active-fg: #F4F4F5;
   --up: #30A46C;
-  --up-bg: rgba(48, 164, 108, 0.10);
-  --up-border: rgba(48, 164, 108, 0.30);
+  --up-bg: rgba(48, 164, 108, 0.11);
+  --up-border: rgba(48, 164, 108, 0.32);
   --warn: #F5A524;
-  --warn-bg: rgba(245, 165, 36, 0.10);
-  --warn-border: rgba(245, 165, 36, 0.30);
+  --warn-bg: rgba(245, 165, 36, 0.11);
+  --warn-border: rgba(245, 165, 36, 0.32);
   --down: #E5484D;
-  --down-bg: rgba(229, 72, 77, 0.10);
-  --down-border: rgba(229, 72, 77, 0.32);
-  --svg-grid: #18181B;
+  --down-bg: rgba(229, 72, 77, 0.11);
+  --down-border: rgba(229, 72, 77, 0.34);
+  --svg-grid: #1C1C1F;
   --svg-axis: #27272A;
   --tooltip-bg: #141417;
-  --tooltip-fg: #E4E4E7;
+  --tooltip-fg: #F4F4F5;
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.78);
   --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -46,22 +49,25 @@ html[data-theme="light"] {
   --bg-hover: #F0F0F2;
   --bg-selected: #ECECEF;
   --fg: #09090B;
-  --fg-muted: #71717A;
-  --fg-soft: #A1A1AA;
+  --fg-muted: #52525B;
+  --fg-soft: #71717A;
   --border: #E4E4E7;
   --border-subtle: #EFEFF1;
   --border-strong: #D4D4D8;
   --accent: #18181B;
+  --btn-active-bg: #E4E4E7;
+  --btn-active-border: #A1A1AA;
+  --btn-active-fg: #09090B;
   --up: #18794E;
-  --up-bg: rgba(24, 121, 78, 0.08);
-  --up-border: rgba(24, 121, 78, 0.25);
+  --up-bg: rgba(24, 121, 78, 0.09);
+  --up-border: rgba(24, 121, 78, 0.28);
   --warn: #AD5700;
-  --warn-bg: rgba(173, 87, 0, 0.08);
-  --warn-border: rgba(173, 87, 0, 0.25);
+  --warn-bg: rgba(173, 87, 0, 0.09);
+  --warn-border: rgba(173, 87, 0, 0.28);
   --down: #CD2B31;
-  --down-bg: rgba(205, 43, 49, 0.08);
-  --down-border: rgba(205, 43, 49, 0.26);
-  --svg-grid: #EFEFF1;
+  --down-bg: rgba(205, 43, 49, 0.09);
+  --down-border: rgba(205, 43, 49, 0.28);
+  --svg-grid: #EAEAEF;
   --svg-axis: #D4D4D8;
   --tooltip-bg: #18181B;
   --tooltip-fg: #F4F4F5;
@@ -281,8 +287,9 @@ textarea {
 }
 
 .tt-lang-btn.is-active {
-  background: var(--fg);
-  color: var(--bg);
+  background: var(--btn-active-bg);
+  color: var(--btn-active-fg);
+  box-shadow: inset 0 0 0 1px var(--btn-active-border);
 }
 
 .tt-icon-btn {
@@ -525,9 +532,9 @@ html[data-theme="dark"] .tt-icon-moon {
 .tt-add-btn {
   height: 28px;
   border-radius: 2px;
-  border: 1px solid var(--fg);
-  background: var(--fg);
-  color: var(--bg);
+  border: 1px solid var(--btn-active-border);
+  background: var(--btn-active-bg);
+  color: var(--btn-active-fg);
   font-family: var(--font-mono);
   font-size: 14px;
   font-weight: 600;
@@ -535,11 +542,12 @@ html[data-theme="dark"] .tt-icon-moon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.14s ease;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .tt-add-btn:hover {
-  opacity: 0.86;
+  background: var(--bg-hover);
+  border-color: var(--fg-muted);
 }
 
 .tt-quick-chips {
@@ -585,7 +593,7 @@ html[data-theme="dark"] .tt-icon-moon {
 }
 
 .tt-weight-status.is-valid {
-  color: var(--fg);
+  color: var(--up);
 }
 
 .tt-weight-status.is-warn {
@@ -774,18 +782,21 @@ html[data-theme="dark"] .tt-icon-moon {
 }
 
 /* ==========================================================================
-   MAIN ADJACENT HAIRLINE TERMINAL GRID (ZERO CARD-ITIS)
+   MAIN ADJACENT HAIRLINE TERMINAL GRID (ZERO CARD-ITIS & ZERO OVERFLOW)
    ========================================================================== */
 .tt-main {
   padding: 0;
   background: var(--bg);
   min-width: 0;
+  max-width: 100%;
 }
 
 .tt-view {
   display: none;
   flex-direction: column;
   gap: 0;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tt-view.is-active {
@@ -862,23 +873,26 @@ html[data-theme="dark"] .tt-icon-moon {
   flex-wrap: wrap;
 }
 
-/* Adjacent Terminal Panel Rows */
+/* Adjacent Terminal Panel Rows (minmax(0, ...) prevents grid table blowout) */
 .tt-grid-equal {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border-bottom: 1px solid var(--border);
+  min-width: 0;
 }
 
 .tt-grid-2 {
   display: grid;
-  grid-template-columns: 1.12fr 0.88fr;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
   border-bottom: 1px solid var(--border);
+  min-width: 0;
 }
 
 .tt-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   border-bottom: 1px solid var(--border);
+  min-width: 0;
 }
 
 .tt-grid-equal > .tt-panel + .tt-panel,
@@ -894,11 +908,12 @@ html[data-theme="dark"] .tt-icon-moon {
 
 .tt-panel {
   background: var(--bg);
-  padding: 15px 18px;
+  padding: 15px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .tt-panel--flush {
@@ -1067,27 +1082,46 @@ html[data-theme="dark"] .tt-icon-moon {
 }
 
 .tt-seg-btn.is-active {
-  background: var(--fg);
-  color: var(--bg);
+  background: var(--btn-active-bg);
+  color: var(--btn-active-fg);
   font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--btn-active-border);
 }
 
-/* Frameless SVG Chart Containers */
+/* Frameless Full-Width SVG Chart Containers */
 .tt-chart-box {
   width: 100%;
+  min-width: 0;
   position: relative;
-  padding: 4px 0 0;
+  padding: 2px 0 0;
+}
+
+.tt-chart-toprow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  min-height: 18px;
 }
 
 .tt-chart-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--fg-muted);
-  margin-bottom: 6px;
   font-variant-numeric: tabular-nums;
+}
+
+.tt-chart-readout {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .tt-legend-item {
@@ -1102,16 +1136,19 @@ html[data-theme="dark"] .tt-icon-moon {
   display: inline-block;
 }
 
-/* Institutional Data Tables */
+/* Institutional Data Tables (Responsive & Overflow-Safe) */
 .tt-table-wrap {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .tt-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1119,18 +1156,18 @@ html[data-theme="dark"] .tt-icon-moon {
   font-family: var(--font-mono);
   font-size: 9.5px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--fg-muted);
   text-align: left;
-  padding: 7px 10px;
+  padding: 7px 8px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-surface);
   white-space: nowrap;
 }
 
 .tt-table td {
-  padding: 7px 10px;
+  padding: 7px 8px;
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
 }
@@ -1147,6 +1184,7 @@ html[data-theme="dark"] .tt-icon-moon {
   text-align: right;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Tight High-Contrast Monochrome / Two-Tone Correlation Matrix */
@@ -1510,7 +1548,7 @@ html[data-theme="dark"] .tt-icon-moon {
    ========================================================================== */
 .tt-meth-formulas {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border: 1px solid var(--border);
   background: var(--bg-surface);
 }
@@ -1571,6 +1609,7 @@ html[data-theme="dark"] .tt-icon-moon {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   border: 1px solid var(--border);
   background: var(--bg-surface);
+  min-width: 0;
 }
 
 .tt-failure-card {

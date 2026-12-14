@@ -1,293 +1,718 @@
 /**
- * ThetaPane Terminal — Zero-Dependency Institutional Vector SVG Chart Renderers
- * Strict 1.5px crisp vector lines, subtle 1px hairline grids, zero neon gradient fills.
+ * ThetaPane Terminal — Responsive Full-Width Financial Vector Chart Suite
+ * - 100% container width via ResizeObserver (1:1 pixel viewBox, zero side margins)
+ * - Right-hand Y-axis, 5 clean horizontal gridlines (#1C1C1F), right-axis last-value tag
+ * - Real trading-calendar dates on X-axis
+ * - Interactive vertical crosshair & live top-bar readout on hover
  */
 (function () {
   "use strict";
 
-  function renderVolatilityChart(container, histSeries, ewmaSeries, lambdaVal, lang) {
-    if (!container || !histSeries.length) return;
-    const tr = lang === "tr";
-    const W = 580;
-    const H = 190;
-    const padL = 42;
-    const padR = 14;
-    const padT = 14;
-    const padB = 24;
-    const plotW = W - padL - padR;
-    const plotH = H - padT - padB;
+  const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const MONTHS_TR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 
-    const all = histSeries.concat(ewmaSeries);
-    const minV = Math.max(0, Math.min.apply(null, all) * 0.88);
-    const maxV = Math.max.apply(null, all) * 1.1;
-    const span = Math.max(1, maxV - minV);
+  // Shared ResizeObserver so every chart always fills 100% of its actual container pixel width
+  const observedContainers = new WeakSet();
+  const resizeObserver =
+    typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver((entries) => {
+          for (const entry of entries) {
+            const el = entry.target;
+            const w = Math.floor(entry.contentRect.width || el.clientWidth || 0);
+            if (w > 40 && typeof el.__ttRenderFn === "function" && Math.abs(w - (el.__ttLastW || 0)) >= 2) {
+              el.__ttLastW = w;
+              el.__ttRenderFn(w);
+            }
+          }
+        })
+      : null;
 
-    const xAt = (i) => padL + (i / (histSeries.length - 1)) * plotW;
-    const yAt = (v) => padT + plotH - ((v - minV) / span) * plotH;
-
-    const pathHist = histSeries
-      .map((v, i) => `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`)
-      .join(" ");
-    const pathEwma = ewmaSeries
-      .map((v, i) => `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`)
-      .join(" ");
-
-    const ticks = [0, 0.5, 1].map((f) => minV + f * span);
-    const gridHtml = ticks
-      .map((tv) => {
-        const y = yAt(tv).toFixed(1);
-        return `
-          <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--svg-grid)" stroke-width="1" />
-          <text x="${padL - 6}" y="${Number(y) + 3}" text-anchor="end" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${tv.toFixed(1)}%</text>
-        `;
-      })
-      .join("");
-
-    const lastEwma = ewmaSeries[ewmaSeries.length - 1];
-    const lastY = yAt(lastEwma).toFixed(1);
-    const lastX = xAt(ewmaSeries.length - 1).toFixed(1);
-
-    container.innerHTML = `
-      <div class="tt-chart-legend">
-        <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--fg);"></i>EWMA (λ=${lambdaVal})</span>
-        <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--fg-muted);"></i>${tr ? "Tarihsel Sabit Pencere" : "Historical Rolling"}</span>
-      </div>
-      <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Historical vs EWMA Volatility">
-        ${gridHtml}
-        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="var(--svg-axis)" stroke-width="1" />
-        <path d="${pathHist}" fill="none" stroke="var(--fg-muted)" stroke-width="1.25" stroke-dasharray="3 3" />
-        <path d="${pathEwma}" fill="none" stroke="var(--fg)" stroke-width="1.5" />
-        <circle cx="${lastX}" cy="${lastY}" r="2.6" fill="var(--fg)" />
-        <text x="${padL}" y="${H - 6}" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${tr ? "T-120G" : "T-120D"}</text>
-        <text x="${(padL + W - padR) / 2}" y="${H - 6}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${tr ? "T-60G" : "T-60D"}</text>
-        <text x="${W - padR}" y="${H - 6}" text-anchor="end" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${tr ? "GÜNCEL" : "NOW"}</text>
-      </svg>
-    `;
-  }
-
-  function renderDrawdownChart(container, ddSeries, maxDdPct, lang) {
-    if (!container || !ddSeries.length) return;
-    const tr = lang === "tr";
-    const W = 580;
-    const H = 190;
-    const padL = 42;
-    const padR = 14;
-    const padT = 14;
-    const padB = 24;
-    const plotW = W - padL - padR;
-    const plotH = H - padT - padB;
-
-    const minDd = Math.min(maxDdPct, Math.min.apply(null, ddSeries)) * 1.12;
-    const xAt = (i) => padL + (i / (ddSeries.length - 1)) * plotW;
-    const yAt = (v) => padT + (Math.abs(v) / Math.max(1, Math.abs(minDd))) * plotH;
-
-    let troughIdx = 0;
-    ddSeries.forEach((v, idx) => {
-      if (v < ddSeries[troughIdx]) troughIdx = idx;
-    });
-
-    const linePath = ddSeries
-      .map((v, i) => `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`)
-      .join(" ");
-
-    const ticks = [0, minDd * 0.5, minDd];
-    const gridHtml = ticks
-      .map((tv) => {
-        const y = yAt(tv).toFixed(1);
-        return `
-          <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--svg-grid)" stroke-width="1" />
-          <text x="${padL - 6}" y="${Number(y) + 3}" text-anchor="end" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${tv.toFixed(1)}%</text>
-        `;
-      })
-      .join("");
-
-    const tx = xAt(troughIdx).toFixed(1);
-    const ty = yAt(ddSeries[troughIdx]).toFixed(1);
-
-    container.innerHTML = `
-      <div class="tt-chart-legend">
-        <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--down);"></i>${tr ? "Zirveden Geri Çekilme (%)" : "Underwater Drawdown (%)"}</span>
-        <span class="tt-legend-item">Max DD: <strong class="qp-down">${maxDdPct.toFixed(2)}%</strong></span>
-      </div>
-      <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Portfolio Underwater Drawdown">
-        ${gridHtml}
-        <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="var(--svg-axis)" stroke-width="1" />
-        <path d="${linePath}" fill="none" stroke="var(--down)" stroke-width="1.5" />
-        <circle cx="${tx}" cy="${ty}" r="2.8" fill="var(--down)" />
-        <text x="${Math.min(W - 95, Math.max(padL + 8, Number(tx) + 7))}" y="${Math.min(H - 30, Number(ty) + 3)}" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--down)">${tr ? "DİP" : "TROUGH"} ${maxDdPct.toFixed(1)}%</text>
-        <text x="${padL}" y="${H - 6}" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${tr ? "T-120G" : "T-120D"}</text>
-        <text x="${W - padR}" y="${H - 6}" text-anchor="end" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${tr ? "GÜNCEL" : "NOW"}</text>
-      </svg>
-    `;
-  }
-
-  function renderVarDistributionChart(container, snap, focusModelKey, lang) {
+  function mountResponsive(container, drawWithWidth) {
     if (!container) return;
-    const tr = lang === "tr";
-    const W = 740;
-    const H = 215;
-    const padL = 34;
-    const padR = 22;
-    const padT = 18;
-    const padB = 26;
-    const plotW = W - padL - padR;
-    const plotH = H - padT - padB;
-
-    const m = snap.varModels[focusModelKey] || snap.varModels.mc;
-    const paramM = snap.varModels.param;
-    const sigma = Math.max(0.4, paramM.var99Pct / 2.3263);
-    const xMin = -sigma * 4.2;
-    const xMax = sigma * 3.6;
-
-    const xToPx = (x) => padL + ((x - xMin) / (xMax - xMin)) * plotW;
-
-    const N = 130;
-    const normPts = [];
-    const fatPts = [];
-    let maxDensity = 0;
-
-    for (let i = 0; i <= N; i++) {
-      const x = xMin + (i / N) * (xMax - xMin);
-      const z = x / sigma;
-      const pdfNorm = Math.exp(-0.5 * z * z);
-      const skewShift = z < 0 ? z * 0.86 : z * 1.07;
-      const pdfFat = Math.pow(1 + (skewShift * skewShift) / 4.5, -2.75) * 1.04;
-      if (pdfNorm > maxDensity) maxDensity = pdfNorm;
-      if (pdfFat > maxDensity) maxDensity = pdfFat;
-      normPts.push({ x, y: pdfNorm });
-      fatPts.push({ x, y: pdfFat });
+    container.__ttRenderFn = drawWithWidth;
+    if (resizeObserver && !observedContainers.has(container)) {
+      observedContainers.add(container);
+      resizeObserver.observe(container);
     }
-
-    const yToPx = (d) => padT + plotH - (d / maxDensity) * (plotH - 8);
-
-    const normPath = normPts
-      .map((p, i) => `${i === 0 ? "M" : "L"} ${xToPx(p.x).toFixed(1)} ${yToPx(p.y).toFixed(1)}`)
-      .join(" ");
-    const fatPath = fatPts
-      .map((p, i) => `${i === 0 ? "M" : "L"} ${xToPx(p.x).toFixed(1)} ${yToPx(p.y).toFixed(1)}`)
-      .join(" ");
-
-    const cutoffVarX = Math.max(padL + 18, Math.min(W - padR - 40, xToPx(-m.var99Pct)));
-    const cutoffEsX = Math.max(padL + 10, Math.min(cutoffVarX - 10, xToPx(-m.es975Pct)));
-
-    const tailPts = fatPts.filter((p) => p.x <= -m.var99Pct);
-    let tailPath = "";
-    if (tailPts.length > 1) {
-      tailPath =
-        `M ${xToPx(tailPts[0].x).toFixed(1)} ${padT + plotH} ` +
-        tailPts.map((p) => `L ${xToPx(p.x).toFixed(1)} ${yToPx(p.y).toFixed(1)}`).join(" ") +
-        ` L ${cutoffVarX.toFixed(1)} ${padT + plotH} Z`;
+    const w = Math.floor(container.getBoundingClientRect().width || container.clientWidth || 0);
+    if (w > 40) {
+      container.__ttLastW = w;
+      drawWithWidth(w);
     }
-
-    container.innerHTML = `
-      <div class="tt-chart-legend">
-        <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--fg);"></i>${tr ? "Kalın Kuyruklu Portföy Yoğunluğu" : "Fat-Tailed Portfolio Density"}</span>
-        <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--fg-muted);"></i>${tr ? "Normal Çan Eğrisi" : "Gaussian Curve"}</span>
-        <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--down);"></i>99% VaR (-${m.var99Pct.toFixed(2)}%)</span>
-        <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--warn);"></i>97.5% FRTB ES (-${m.es975Pct.toFixed(2)}%)</span>
-      </div>
-      <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Return Density VaR and FRTB Expected Shortfall">
-        <line x1="${padL}" y1="${padT + plotH * 0.33}" x2="${W - padR}" y2="${padT + plotH * 0.33}" stroke="var(--svg-grid)" stroke-width="1" />
-        <line x1="${padL}" y1="${padT + plotH * 0.66}" x2="${W - padR}" y2="${padT + plotH * 0.66}" stroke="var(--svg-grid)" stroke-width="1" />
-        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="var(--svg-axis)" stroke-width="1" />
-        <line x1="${xToPx(0).toFixed(1)}" y1="${padT}" x2="${xToPx(0).toFixed(1)}" y2="${padT + plotH}" stroke="var(--svg-axis)" stroke-width="1" stroke-dasharray="2 3" />
-
-        ${tailPath ? `<path d="${tailPath}" fill="var(--down-bg)" />` : ""}
-        <path d="${normPath}" fill="none" stroke="var(--fg-muted)" stroke-width="1.25" stroke-dasharray="3 3" />
-        <path d="${fatPath}" fill="none" stroke="var(--fg)" stroke-width="1.5" />
-
-        <!-- 99% VaR Cutoff -->
-        <line x1="${cutoffVarX.toFixed(1)}" y1="${padT + 4}" x2="${cutoffVarX.toFixed(1)}" y2="${padT + plotH}" stroke="var(--down)" stroke-width="1.5" stroke-dasharray="3 3" />
-        <text x="${(cutoffVarX + 5).toFixed(1)}" y="${padT + 14}" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--down)">99% VaR (-${m.var99Pct.toFixed(2)}%)</text>
-
-        <!-- 97.5% ES Expectation Pin -->
-        <line x1="${cutoffEsX.toFixed(1)}" y1="${padT + 28}" x2="${cutoffEsX.toFixed(1)}" y2="${padT + plotH}" stroke="var(--warn)" stroke-width="1.5" />
-        <circle cx="${cutoffEsX.toFixed(1)}" cy="${padT + 28}" r="2.6" fill="var(--warn)" />
-        <text x="${Math.max(padL, cutoffEsX - 3).toFixed(1)}" y="${padT + 23}" text-anchor="start" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--warn)">97.5% ES (-${m.es975Pct.toFixed(2)}%)</text>
-
-        <text x="${xToPx(0).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">0.00%</text>
-        <text x="${padL}" y="${H - 7}" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${xMin.toFixed(1)}%</text>
-        <text x="${W - padR}" y="${H - 7}" text-anchor="end" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">+${xMax.toFixed(1)}%</text>
-      </svg>
-    `;
   }
 
-  function renderBacktestChart(container, returnsPct, envPct, hits, modelName, lang) {
-    if (!container || !returnsPct.length) return;
-    const tr = lang === "tr";
-    const dayWord = tr ? "GÜN" : "DAY";
-    const W = 760;
-    const H = 215;
-    const padL = 42;
-    const padR = 14;
-    const padT = 14;
-    const padB = 24;
-    const plotW = W - padL - padR;
-    const plotH = H - padT - padB;
+  function refreshAllVisibleCharts() {
+    ["chart-volatility", "chart-drawdown", "chart-var-density", "chart-backtest"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && typeof el.__ttRenderFn === "function") {
+        const w = Math.floor(el.getBoundingClientRect().width || el.clientWidth || 0);
+        if (w > 40) {
+          el.__ttLastW = w;
+          el.__ttRenderFn(w);
+        }
+      }
+    });
+  }
 
-    const maxAbs =
-      Math.max(
+  // Generate N real trading days (skipping Sat/Sun) anchored to today
+  const dateCache = {};
+  function getTradingDates(count) {
+    if (dateCache[count]) return dateCache[count];
+    const out = new Array(count);
+    const cur = new Date();
+    cur.setHours(12, 0, 0, 0);
+    // Roll back if today is weekend
+    while (cur.getDay() === 0 || cur.getDay() === 6) {
+      cur.setDate(cur.getDate() - 1);
+    }
+    for (let i = count - 1; i >= 0; i--) {
+      out[i] = new Date(cur.getTime());
+      cur.setDate(cur.getDate() - 1);
+      while (cur.getDay() === 0 || cur.getDay() === 6) {
+        cur.setDate(cur.getDate() - 1);
+      }
+    }
+    dateCache[count] = out;
+    return out;
+  }
+
+  function fmtAxisDate(d, lang, spanDays) {
+    const months = lang === "tr" ? MONTHS_TR : MONTHS_EN;
+    const m = months[d.getMonth()];
+    if (spanDays >= 200) {
+      const yr = String(d.getFullYear()).slice(-2);
+      return `${m} '${yr}`;
+    }
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${m} ${day}`;
+  }
+
+  function fmtFullDate(d, lang) {
+    const months = lang === "tr" ? MONTHS_TR : MONTHS_EN;
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${day} ${months[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function buildXAxisTicks(dates, countTicks, xAt, yText, lang, spanDays) {
+    const n = dates.length;
+    const indices = [];
+    for (let k = 0; k < countTicks; k++) {
+      indices.push(Math.round((k / (countTicks - 1)) * (n - 1)));
+    }
+    return indices
+      .map((idx, k) => {
+        const x = xAt(idx).toFixed(1);
+        const anchor = k === 0 ? "start" : k === countTicks - 1 ? "end" : "middle";
+        return `
+          <line x1="${x}" y1="${yText - 13}" x2="${x}" y2="${yText - 9}" stroke="var(--svg-axis)" stroke-width="1" />
+          <text x="${x}" y="${yText}" text-anchor="${anchor}" font-family="var(--font-mono)" font-size="10" fill="var(--fg-muted)">${fmtAxisDate(dates[idx], lang, spanDays)}</text>
+        `;
+      })
+      .join("");
+  }
+
+  /* =========================================================================
+     1. HISTORICAL VS. EWMA DYNAMIC VOLATILITY (RIGHT Y-AXIS, 5 TICKS, CROSSHAIR)
+     ========================================================================= */
+  function renderVolatilityChart(container, histSeries, ewmaSeries, lambdaVal, lang) {
+    if (!container || !histSeries || !histSeries.length) return;
+
+    mountResponsive(container, (W) => {
+      const tr = lang === "tr";
+      const H = 205;
+      const padL = 8;
+      const padR = 58;
+      const padT = 14;
+      const padB = 26;
+      const plotW = Math.max(120, W - padL - padR);
+      const plotH = H - padT - padB;
+      const rightAxisX = padL + plotW;
+
+      const all = histSeries.concat(ewmaSeries);
+      const rawMin = Math.min.apply(null, all);
+      const rawMax = Math.max.apply(null, all);
+      const padSpan = Math.max(1.5, (rawMax - rawMin) * 0.14);
+      const minV = Math.max(0, Math.floor((rawMin - padSpan) * 2) / 2);
+      const maxV = Math.ceil((rawMax + padSpan) * 2) / 2;
+      const span = Math.max(1, maxV - minV);
+
+      const N = histSeries.length;
+      const dates = getTradingDates(N);
+      const xAt = (i) => padL + (i / (N - 1)) * plotW;
+      const yAt = (v) => padT + plotH - ((v - minV) / span) * plotH;
+
+      const pathHist = histSeries
+        .map((v, i) => `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`)
+        .join(" ");
+      const pathEwma = ewmaSeries
+        .map((v, i) => `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`)
+        .join(" ");
+
+      // 5 evenly spaced horizontal ticks on the RIGHT Y-axis
+      const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => minV + f * span);
+      const gridHtml = ticks
+        .map((tv) => {
+          const y = yAt(tv).toFixed(1);
+          return `
+            <line x1="${padL}" y1="${y}" x2="${rightAxisX}" y2="${y}" stroke="var(--svg-grid)" stroke-width="1" />
+            <text x="${rightAxisX + 7}" y="${Number(y) + 3.5}" text-anchor="start" font-family="var(--font-mono)" font-size="10" fill="var(--fg-muted)">${tv.toFixed(1)}%</text>
+          `;
+        })
+        .join("");
+
+      const lastEwma = ewmaSeries[N - 1];
+      const lastHist = histSeries[N - 1];
+      const lastY = Math.max(padT + 8, Math.min(padT + plotH - 8, yAt(lastEwma)));
+      const tickCount = W > 520 ? 6 : 4;
+      const xTicksHtml = buildXAxisTicks(dates, tickCount, xAt, H - 6, lang, N);
+
+      const defaultReadout = `${fmtFullDate(dates[N - 1], lang)} · EWMA: <strong style="color:var(--fg);">${lastEwma.toFixed(2)}%</strong> · ${tr ? "Tarihsel" : "Hist"}: ${lastHist.toFixed(2)}%`;
+
+      container.innerHTML = `
+        <div class="tt-chart-toprow">
+          <div class="tt-chart-legend">
+            <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--fg);"></i>EWMA (λ=${lambdaVal})</span>
+            <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--fg-soft);"></i>${tr ? "Tarihsel Pencere" : "Historical Rolling"}</span>
+          </div>
+          <div class="tt-chart-readout" data-ch-readout>${defaultReadout}</div>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;" role="img" aria-label="Historical vs EWMA Volatility">
+          ${gridHtml}
+          <line x1="${padL}" y1="${padT + plotH}" x2="${rightAxisX}" y2="${padT + plotH}" stroke="var(--svg-axis)" stroke-width="1" />
+          <line x1="${rightAxisX}" y1="${padT}" x2="${rightAxisX}" y2="${padT + plotH}" stroke="var(--svg-axis)" stroke-width="1" />
+
+          <path d="${pathHist}" fill="none" stroke="var(--fg-soft)" stroke-width="1.3" stroke-dasharray="3 3" />
+          <path d="${pathEwma}" fill="none" stroke="var(--fg)" stroke-width="1.5" />
+
+          <!-- Right-Axis Last Value Tag -->
+          <g transform="translate(${rightAxisX + 3}, ${(lastY - 8).toFixed(1)})">
+            <rect x="0" y="0" width="52" height="16" rx="2" fill="var(--btn-active-bg)" stroke="var(--btn-active-border)" stroke-width="1" />
+            <text x="26" y="11.5" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--fg)">${lastEwma.toFixed(1)}%</text>
+          </g>
+
+          ${xTicksHtml}
+
+          <!-- Interactive Crosshair -->
+          <line data-ch-v x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="var(--fg-muted)" stroke-width="1" stroke-dasharray="2 2" style="display:none;" />
+          <circle data-ch-dot1 cx="0" cy="0" r="3" fill="var(--fg)" stroke="var(--bg)" stroke-width="1.2" style="display:none;" />
+          <circle data-ch-dot2 cx="0" cy="0" r="2.5" fill="var(--fg-muted)" stroke="var(--bg)" stroke-width="1" style="display:none;" />
+          <rect data-ch-hit x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />
+        </svg>
+      `;
+
+      const hit = container.querySelector("[data-ch-hit]");
+      const vLine = container.querySelector("[data-ch-v]");
+      const dot1 = container.querySelector("[data-ch-dot1]");
+      const dot2 = container.querySelector("[data-ch-dot2]");
+      const readout = container.querySelector("[data-ch-readout]");
+
+      hit.addEventListener("mousemove", (e) => {
+        const rect = hit.getBoundingClientRect();
+        const relX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+        const idx = Math.max(0, Math.min(N - 1, Math.round((relX / Math.max(1, rect.width)) * (N - 1))));
+        const cx = xAt(idx).toFixed(1);
+        vLine.setAttribute("x1", cx);
+        vLine.setAttribute("x2", cx);
+        vLine.style.display = "block";
+        dot1.setAttribute("cx", cx);
+        dot1.setAttribute("cy", yAt(ewmaSeries[idx]).toFixed(1));
+        dot1.style.display = "block";
+        dot2.setAttribute("cx", cx);
+        dot2.setAttribute("cy", yAt(histSeries[idx]).toFixed(1));
+        dot2.style.display = "block";
+        readout.innerHTML = `${fmtFullDate(dates[idx], lang)} · EWMA: <strong style="color:var(--fg);">${ewmaSeries[idx].toFixed(2)}%</strong> · ${tr ? "Tarihsel" : "Hist"}: ${histSeries[idx].toFixed(2)}%`;
+      });
+
+      hit.addEventListener("mouseleave", () => {
+        vLine.style.display = "none";
+        dot1.style.display = "none";
+        dot2.style.display = "none";
+        readout.innerHTML = defaultReadout;
+      });
+    });
+  }
+
+  /* =========================================================================
+     2. UNDERWATER MAX DRAWDOWN (0.0% BASELINE, SUBTLE RED AREA, TROUGH BELOW)
+     ========================================================================= */
+  function renderDrawdownChart(container, ddSeries, maxDdPct, lang) {
+    if (!container || !ddSeries || !ddSeries.length) return;
+
+    mountResponsive(container, (W) => {
+      const tr = lang === "tr";
+      const H = 205;
+      const padL = 8;
+      const padR = 58;
+      const padT = 16;
+      const padB = 26;
+      const plotW = Math.max(120, W - padL - padR);
+      const plotH = H - padT - padB;
+      const rightAxisX = padL + plotW;
+
+      const N = ddSeries.length;
+      const dates = getTradingDates(N);
+
+      let troughIdx = 0;
+      ddSeries.forEach((v, idx) => {
+        if (v < ddSeries[troughIdx]) troughIdx = idx;
+      });
+      const seriesTrough = ddSeries[troughIdx];
+      // Leave ~22% bottom headroom inside plot so TROUGH label sits cleanly BELOW the curve
+      const axisMinDd = Math.min(-4, Math.min(maxDdPct, seriesTrough) * 1.28);
+
+      const xAt = (i) => padL + (i / (N - 1)) * plotW;
+      const yAt = (v) => padT + (Math.abs(v) / Math.max(0.5, Math.abs(axisMinDd))) * plotH;
+      const yZero = yAt(0);
+
+      const linePath = ddSeries
+        .map((v, i) => `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`)
+        .join(" ");
+      const areaPath =
+        `M ${xAt(0).toFixed(1)} ${yZero.toFixed(1)} ` +
+        ddSeries.map((v, i) => `L ${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`).join(" ") +
+        ` L ${xAt(N - 1).toFixed(1)} ${yZero.toFixed(1)} Z`;
+
+      // 5 evenly spaced right-axis ticks (0.0% down to axisMinDd)
+      const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * axisMinDd);
+      const gridHtml = ticks
+        .map((tv, idx) => {
+          const y = yAt(tv).toFixed(1);
+          const isZero = idx === 0;
+          return `
+            <line x1="${padL}" y1="${y}" x2="${rightAxisX}" y2="${y}" stroke="${isZero ? "var(--border-strong)" : "var(--svg-grid)"}" stroke-width="${isZero ? "1.3" : "1"}" />
+            <text x="${rightAxisX + 7}" y="${Number(y) + 3.5}" text-anchor="start" font-family="var(--font-mono)" font-size="10" fill="${isZero ? "var(--fg)" : "var(--fg-muted)"}">${tv.toFixed(1)}%</text>
+          `;
+        })
+        .join("");
+
+      const tx = xAt(troughIdx);
+      const ty = yAt(seriesTrough);
+      const troughLabelX = Math.max(padL + 48, Math.min(rightAxisX - 52, tx));
+      const troughLabelY = Math.min(padT + plotH - 4, ty + 15);
+
+      const lastDd = ddSeries[N - 1];
+      const lastY = Math.max(padT + 8, Math.min(padT + plotH - 8, yAt(lastDd)));
+      const tickCount = W > 520 ? 6 : 4;
+      const xTicksHtml = buildXAxisTicks(dates, tickCount, xAt, H - 6, lang, N);
+
+      const defaultReadout = `${fmtFullDate(dates[N - 1], lang)} · ${tr ? "Güncel DD" : "Current DD"}: <strong class="qp-down">${lastDd.toFixed(2)}%</strong> · Max DD: <strong class="qp-down">${maxDdPct.toFixed(2)}%</strong>`;
+
+      container.innerHTML = `
+        <div class="tt-chart-toprow">
+          <div class="tt-chart-legend">
+            <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--down);"></i>${tr ? "Zirveden Çekilme (%)" : "Underwater Drawdown (%)"}</span>
+            <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--border-strong);"></i>0.0% HWM</span>
+          </div>
+          <div class="tt-chart-readout" data-ch-readout>${defaultReadout}</div>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;" role="img" aria-label="Portfolio Underwater Drawdown">
+          ${gridHtml}
+          <line x1="${padL}" y1="${padT + plotH}" x2="${rightAxisX}" y2="${padT + plotH}" stroke="var(--svg-axis)" stroke-width="1" />
+          <line x1="${rightAxisX}" y1="${padT}" x2="${rightAxisX}" y2="${padT + plotH}" stroke="var(--svg-axis)" stroke-width="1" />
+
+          <!-- Subtle Red Underwater Area Fill -->
+          <path d="${areaPath}" fill="rgba(229, 72, 77, 0.10)" />
+          <path d="${linePath}" fill="none" stroke="var(--down)" stroke-width="1.5" />
+
+          <!-- Trough Marker & Label cleanly placed in bottom clearance below curve -->
+          <circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="2.8" fill="var(--down)" />
+          <text x="${troughLabelX.toFixed(1)}" y="${troughLabelY.toFixed(1)}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--down)">${tr ? "DİP" : "TROUGH"} ${maxDdPct.toFixed(2)}%</text>
+
+          <!-- Right-Axis Last Value Tag -->
+          <g transform="translate(${rightAxisX + 3}, ${(lastY - 8).toFixed(1)})">
+            <rect x="0" y="0" width="52" height="16" rx="2" fill="var(--down-bg)" stroke="var(--down-border)" stroke-width="1" />
+            <text x="26" y="11.5" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--down)">${lastDd.toFixed(1)}%</text>
+          </g>
+
+          ${xTicksHtml}
+
+          <!-- Interactive Crosshair -->
+          <line data-ch-v x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="var(--fg-muted)" stroke-width="1" stroke-dasharray="2 2" style="display:none;" />
+          <circle data-ch-dot cx="0" cy="0" r="3" fill="var(--down)" stroke="var(--bg)" stroke-width="1.2" style="display:none;" />
+          <rect data-ch-hit x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />
+        </svg>
+      `;
+
+      const hit = container.querySelector("[data-ch-hit]");
+      const vLine = container.querySelector("[data-ch-v]");
+      const dot = container.querySelector("[data-ch-dot]");
+      const readout = container.querySelector("[data-ch-readout]");
+
+      hit.addEventListener("mousemove", (e) => {
+        const rect = hit.getBoundingClientRect();
+        const relX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+        const idx = Math.max(0, Math.min(N - 1, Math.round((relX / Math.max(1, rect.width)) * (N - 1))));
+        const cx = xAt(idx).toFixed(1);
+        vLine.setAttribute("x1", cx);
+        vLine.setAttribute("x2", cx);
+        vLine.style.display = "block";
+        dot.setAttribute("cx", cx);
+        dot.setAttribute("cy", yAt(ddSeries[idx]).toFixed(1));
+        dot.style.display = "block";
+        readout.innerHTML = `${fmtFullDate(dates[idx], lang)} · Drawdown: <strong class="qp-down">${ddSeries[idx].toFixed(2)}%</strong> · Max DD: <strong class="qp-down">${maxDdPct.toFixed(2)}%</strong>`;
+      });
+
+      hit.addEventListener("mouseleave", () => {
+        vLine.style.display = "none";
+        dot.style.display = "none";
+        readout.innerHTML = defaultReadout;
+      });
+    });
+  }
+
+  /* =========================================================================
+     3. RETURN DENSITY: 99% VaR & 97.5% FRTB ES (7+ SYMMETRIC TICKS, NO LABEL OVERLAP)
+     ========================================================================= */
+  function renderVarDistributionChart(container, snap, focusModelKey, lang) {
+    if (!container || !snap) return;
+
+    mountResponsive(container, (W) => {
+      const tr = lang === "tr";
+      const H = 225;
+      const padL = 16;
+      const padR = 52;
+      const padT = 16;
+      const padB = 26;
+      const plotW = Math.max(140, W - padL - padR);
+      const plotH = H - padT - padB;
+      const rightAxisX = padL + plotW;
+
+      const m = snap.varModels[focusModelKey] || snap.varModels.mc;
+      const paramM = snap.varModels.param;
+      const sigma = Math.max(0.45, paramM.var99Pct / 2.3263);
+
+      // Symmetric range guaranteeing >= 7 clean ticks (e.g. -6%, -4%, -2%, 0%, +2%, +4%, +6%)
+      const neededExtent = Math.max(6.4, sigma * 4.1, m.es975Pct * 1.45, m.var99Pct * 1.45);
+      let tickStep = 2;
+      if (neededExtent > 10 && neededExtent <= 16) tickStep = 4;
+      else if (neededExtent > 16) tickStep = 5;
+      const halfSteps = Math.max(3, Math.ceil(neededExtent / tickStep));
+      const xMax = halfSteps * tickStep + tickStep * 0.35;
+      const xMin = -xMax;
+
+      const xToPx = (x) => padL + ((x - xMin) / (xMax - xMin)) * plotW;
+      const pxToX = (px) => xMin + ((px - padL) / plotW) * (xMax - xMin);
+
+      const SAMPLES = 180;
+      const normPts = [];
+      const fatPts = [];
+      let maxDensity = 0;
+
+      function evalPdf(x) {
+        const z = x / sigma;
+        const pdfNorm = Math.exp(-0.5 * z * z) / (sigma * Math.sqrt(2 * Math.PI));
+        const skewShift = z < 0 ? z * 0.85 : z * 1.08;
+        const pdfFat = (Math.pow(1 + (skewShift * skewShift) / 4.5, -2.75) * 1.05) / (sigma * Math.sqrt(2 * Math.PI));
+        return { pdfNorm, pdfFat };
+      }
+
+      for (let i = 0; i <= SAMPLES; i++) {
+        const x = xMin + (i / SAMPLES) * (xMax - xMin);
+        const { pdfNorm, pdfFat } = evalPdf(x);
+        if (pdfNorm > maxDensity) maxDensity = pdfNorm;
+        if (pdfFat > maxDensity) maxDensity = pdfFat;
+        normPts.push({ x, y: pdfNorm });
+        fatPts.push({ x, y: pdfFat });
+      }
+
+      const yMax = maxDensity * 1.12;
+      const yToPx = (d) => padT + plotH - (d / yMax) * plotH;
+
+      const normPath = normPts
+        .map((p, i) => `${i === 0 ? "M" : "L"} ${xToPx(p.x).toFixed(1)} ${yToPx(p.y).toFixed(1)}`)
+        .join(" ");
+      const fatPath = fatPts
+        .map((p, i) => `${i === 0 ? "M" : "L"} ${xToPx(p.x).toFixed(1)} ${yToPx(p.y).toFixed(1)}`)
+        .join(" ");
+
+      const cutoffVarX = Math.max(padL + 16, Math.min(rightAxisX - 24, xToPx(-m.var99Pct)));
+      const cutoffEsX = Math.max(padL + 12, Math.min(rightAxisX - 24, xToPx(-m.es975Pct)));
+
+      // Exact left-tail fill to the left of -VaR with rgba(229, 72, 77, 0.18)
+      const tailPts = fatPts.filter((p) => p.x <= -m.var99Pct);
+      const varPdfAtCutoff = evalPdf(-m.var99Pct).pdfFat;
+      let tailPath = "";
+      if (tailPts.length >= 1) {
+        tailPath =
+          `M ${xToPx(tailPts[0].x).toFixed(1)} ${(padT + plotH).toFixed(1)} ` +
+          tailPts.map((p) => `L ${xToPx(p.x).toFixed(1)} ${yToPx(p.y).toFixed(1)}`).join(" ") +
+          ` L ${cutoffVarX.toFixed(1)} ${yToPx(varPdfAtCutoff).toFixed(1)}` +
+          ` L ${cutoffVarX.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+      }
+
+      // 5 horizontal Y-axis gridlines + right-side PDF density scale
+      const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * yMax);
+      const yGridHtml = yTicks
+        .map((tv) => {
+          const y = yToPx(tv).toFixed(1);
+          return `
+            <line x1="${padL}" y1="${y}" x2="${rightAxisX}" y2="${y}" stroke="var(--svg-grid)" stroke-width="1" />
+            <text x="${rightAxisX + 7}" y="${Number(y) + 3.5}" text-anchor="start" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${tv.toFixed(2)}</text>
+          `;
+        })
+        .join("");
+
+      // >= 7 symmetric X-axis ticks (-6%, -4%, -2%, 0%, +2%, +4%, +6%)
+      const xTickValues = [];
+      for (let v = -halfSteps * tickStep; v <= halfSteps * tickStep; v += tickStep) {
+        xTickValues.push(v);
+      }
+      const xTicksHtml = xTickValues
+        .map((tv) => {
+          const x = xToPx(tv).toFixed(1);
+          const lbl = tv > 0 ? `+${tv}%` : `${tv}%`;
+          return `
+            <line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" stroke="${tv === 0 ? "var(--svg-axis)" : "var(--svg-grid)"}" stroke-width="1" ${tv === 0 ? 'stroke-dasharray="2 3"' : ""} />
+            <line x1="${x}" y1="${padT + plotH}" x2="${x}" y2="${padT + plotH + 4}" stroke="var(--svg-axis)" stroke-width="1" />
+            <text x="${x}" y="${H - 6}" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="${tv === 0 ? "var(--fg)" : "var(--fg-muted)"}">${lbl}</text>
+          `;
+        })
+        .join("");
+
+      // Collision-free leader-line placement for 99% VaR (top right) and 97.5% ES (lower left, or lower right if near left wall)
+      const varLabelY = padT + 14;
+      const esLabelY = padT + 36;
+      const esFitsLeft = cutoffEsX - padL >= 132 && cutoffEsX <= cutoffVarX + 4;
+      const esLeaderX2 = esFitsLeft ? cutoffEsX - 10 : cutoffEsX + 10;
+      const esTextX = esFitsLeft ? cutoffEsX - 13 : cutoffEsX + 13;
+      const esAnchor = esFitsLeft ? "end" : "start";
+
+      const defaultReadout = `99% VaR: <strong class="qp-down">-${m.var99Pct.toFixed(2)}%</strong> · 97.5% FRTB ES: <strong class="qp-warn">-${m.es975Pct.toFixed(2)}%</strong>`;
+
+      container.innerHTML = `
+        <div class="tt-chart-toprow">
+          <div class="tt-chart-legend">
+            <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--fg);"></i>${tr ? "Kalın Kuyruklu Yoğunluk" : "Fat-Tailed Density"}</span>
+            <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--fg-soft);"></i>${tr ? "Normal Eğri" : "Gaussian"}</span>
+            <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--down);"></i>99% VaR</span>
+            <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--warn);"></i>97.5% ES</span>
+          </div>
+          <div class="tt-chart-readout" data-ch-readout>${defaultReadout}</div>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;" role="img" aria-label="Return Density VaR and FRTB Expected Shortfall">
+          ${yGridHtml}
+          ${xTicksHtml}
+          <line x1="${padL}" y1="${padT + plotH}" x2="${rightAxisX}" y2="${padT + plotH}" stroke="var(--svg-axis)" stroke-width="1" />
+          <line x1="${rightAxisX}" y1="${padT}" x2="${rightAxisX}" y2="${padT + plotH}" stroke="var(--svg-axis)" stroke-width="1" />
+
+          <!-- Left-Tail Area Left of -VaR -->
+          ${tailPath ? `<path d="${tailPath}" fill="rgba(229, 72, 77, 0.18)" />` : ""}
+          <path d="${normPath}" fill="none" stroke="var(--fg-soft)" stroke-width="1.25" stroke-dasharray="3 3" />
+          <path d="${fatPath}" fill="none" stroke="var(--fg)" stroke-width="1.5" />
+
+          <!-- 99% VaR Cutoff (Upper-Right Leader Label) -->
+          <line x1="${cutoffVarX.toFixed(1)}" y1="${padT + 6}" x2="${cutoffVarX.toFixed(1)}" y2="${padT + plotH}" stroke="var(--down)" stroke-width="1.5" stroke-dasharray="3 3" />
+          <line x1="${cutoffVarX.toFixed(1)}" y1="${varLabelY - 3}" x2="${(cutoffVarX + 10).toFixed(1)}" y2="${varLabelY - 3}" stroke="var(--down)" stroke-width="1.2" />
+          <circle cx="${cutoffVarX.toFixed(1)}" cy="${varLabelY - 3}" r="2.4" fill="var(--down)" />
+          <text x="${(cutoffVarX + 13).toFixed(1)}" y="${varLabelY}" text-anchor="start" font-family="var(--font-mono)" font-size="10" font-weight="600" fill="var(--down)">99% VaR (-${m.var99Pct.toFixed(2)}%)</text>
+
+          <!-- 97.5% ES Pin (Lower Leader Label — Zero Collision) -->
+          <line x1="${cutoffEsX.toFixed(1)}" y1="${esLabelY - 3}" x2="${cutoffEsX.toFixed(1)}" y2="${padT + plotH}" stroke="var(--warn)" stroke-width="1.5" />
+          <line x1="${cutoffEsX.toFixed(1)}" y1="${esLabelY - 3}" x2="${esLeaderX2.toFixed(1)}" y2="${esLabelY - 3}" stroke="var(--warn)" stroke-width="1.2" />
+          <circle cx="${cutoffEsX.toFixed(1)}" cy="${esLabelY - 3}" r="2.6" fill="var(--warn)" />
+          <text x="${esTextX.toFixed(1)}" y="${esLabelY}" text-anchor="${esAnchor}" font-family="var(--font-mono)" font-size="10" font-weight="600" fill="var(--warn)">97.5% ES (-${m.es975Pct.toFixed(2)}%)</text>
+
+          <!-- Interactive Crosshair -->
+          <line data-ch-v x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="var(--fg-muted)" stroke-width="1" stroke-dasharray="2 2" style="display:none;" />
+          <circle data-ch-dot cx="0" cy="0" r="3" fill="var(--fg)" stroke="var(--bg)" stroke-width="1.2" style="display:none;" />
+          <rect data-ch-hit x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />
+        </svg>
+      `;
+
+      const hit = container.querySelector("[data-ch-hit]");
+      const vLine = container.querySelector("[data-ch-v]");
+      const dot = container.querySelector("[data-ch-dot]");
+      const readout = container.querySelector("[data-ch-readout]");
+
+      hit.addEventListener("mousemove", (e) => {
+        const rect = hit.getBoundingClientRect();
+        const relX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+        const px = padL + (relX / Math.max(1, rect.width)) * plotW;
+        const xVal = pxToX(px);
+        const { pdfNorm, pdfFat } = evalPdf(xVal);
+        const inTail = xVal <= -m.var99Pct;
+
+        vLine.setAttribute("x1", px.toFixed(1));
+        vLine.setAttribute("x2", px.toFixed(1));
+        vLine.style.display = "block";
+        dot.setAttribute("cx", px.toFixed(1));
+        dot.setAttribute("cy", yToPx(pdfFat).toFixed(1));
+        dot.setAttribute("fill", inTail ? "var(--down)" : "var(--fg)");
+        dot.style.display = "block";
+
+        const sign = xVal > 0 ? "+" : "";
+        readout.innerHTML = `${tr ? "Getiri" : "Return"}: <strong class="${inTail ? "qp-down" : xVal >= 0 ? "qp-up" : ""}">${sign}${xVal.toFixed(2)}%</strong> · Student-t PDF: ${pdfFat.toFixed(3)} · Gauss: ${pdfNorm.toFixed(3)}${inTail ? ` · <strong class="qp-down">[TAIL &lt; -VaR]</strong>` : ""}`;
+      });
+
+      hit.addEventListener("mouseleave", () => {
+        vLine.style.display = "none";
+        dot.style.display = "none";
+        readout.innerHTML = defaultReadout;
+      });
+    });
+  }
+
+  /* =========================================================================
+     4. BACKTESTING 250D DAILY P&L VS DYNAMIC 99% VaR (VISIBLE BARS, BREACH PINS)
+     ========================================================================= */
+  function renderBacktestChart(container, returnsPct, envPct, hits, modelName, lang) {
+    if (!container || !returnsPct || !returnsPct.length) return;
+
+    mountResponsive(container, (W) => {
+      const tr = lang === "tr";
+      const H = 225;
+      const padL = 8;
+      const padR = 58;
+      const padT = 14;
+      const padB = 26;
+      const plotW = Math.max(140, W - padL - padR);
+      const plotH = H - padT - padB;
+      const rightAxisX = padL + plotW;
+
+      const N = returnsPct.length;
+      const dates = getTradingDates(N);
+
+      const rawMaxAbs = Math.max(
         Math.max.apply(null, returnsPct.map(Math.abs)),
         Math.max.apply(null, envPct)
-      ) * 1.12;
+      );
+      const maxAbs = Math.ceil(rawMaxAbs * 1.18 * 2) / 2;
 
-    const xAt = (i) => padL + (i / (returnsPct.length - 1)) * plotW;
-    const yZero = padT + plotH * 0.46;
-    const scaleY = (plotH * 0.5) / Math.max(0.5, maxAbs);
-    const yAt = (val) => yZero - val * scaleY;
+      const xAt = (i) => padL + (i / (N - 1)) * plotW;
+      const yAt = (val) => padT + ((maxAbs - val) / (2 * maxAbs)) * plotH;
+      const yZero = yAt(0);
 
-    const barsHtml = returnsPct
-      .map((r, i) => {
-        const x = xAt(i).toFixed(1);
-        const y = yAt(r).toFixed(1);
-        const isBreach = hits[i] === 1;
-        const color = isBreach ? "var(--down)" : "var(--fg-soft)";
-        const opacity = isBreach ? "1" : "0.52";
-        const sw = isBreach ? "1.9" : "1.15";
-        return `<line x1="${x}" y1="${yZero.toFixed(1)}" x2="${x}" y2="${y}" stroke="${color}" stroke-opacity="${opacity}" stroke-width="${sw}" />`;
-      })
-      .join("");
+      // 5 clean symmetric right-axis ticks: +maxAbs, +maxAbs/2, 0.0%, -maxAbs/2, -maxAbs
+      const ticks = [maxAbs, maxAbs * 0.5, 0, -maxAbs * 0.5, -maxAbs];
+      const gridHtml = ticks
+        .map((tv) => {
+          const y = yAt(tv).toFixed(1);
+          const isZero = Math.abs(tv) < 1e-6;
+          const lbl = tv > 0 ? `+${tv.toFixed(1)}%` : `${tv.toFixed(1)}%`;
+          return `
+            <line x1="${padL}" y1="${y}" x2="${rightAxisX}" y2="${y}" stroke="${isZero ? "var(--border-strong)" : "var(--svg-grid)"}" stroke-width="${isZero ? "1.35" : "1"}" />
+            <text x="${rightAxisX + 7}" y="${Number(y) + 3.5}" text-anchor="start" font-family="var(--font-mono)" font-size="10" fill="${isZero ? "var(--fg)" : "var(--fg-muted)"}">${lbl}</text>
+          `;
+        })
+        .join("");
 
-    const envPath = envPct
-      .map((v, i) => `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yAt(-v).toFixed(1)}`)
-      .join(" ");
+      const barW = Math.max(1.35, Math.min(3.0, (plotW / N) * 0.58)).toFixed(2);
+      const breachW = Math.max(2.2, Math.min(3.8, (plotW / N) * 0.85)).toFixed(2);
 
-    const pinsHtml = returnsPct
-      .map((r, i) => {
-        if (hits[i] !== 1) return "";
-        return `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(r).toFixed(1)}" r="2.8" fill="var(--down)" />`;
-      })
-      .join("");
+      const barsHtml = returnsPct
+        .map((r, i) => {
+          const x = xAt(i).toFixed(1);
+          const y = yAt(r).toFixed(1);
+          const isBreach = hits[i] === 1;
+          if (isBreach) {
+            return `<line x1="${x}" y1="${yZero.toFixed(1)}" x2="${x}" y2="${y}" stroke="var(--down)" stroke-width="${breachW}" />`;
+          }
+          return `<line x1="${x}" y1="${yZero.toFixed(1)}" x2="${x}" y2="${y}" stroke="#52525B" stroke-opacity="0.92" stroke-width="${barW}" />`;
+        })
+        .join("");
 
-    container.innerHTML = `
-      <div class="tt-chart-legend">
-        <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--fg);"></i>-99% VaR ${tr ? "Zarfı" : "Envelope"} (${modelName})</span>
-        <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--down);"></i>${tr ? "VaR Aşımı (İstisna)" : "VaR Breach (Exception)"}</span>
-      </div>
-      <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="250-Day VaR Backtesting PnL vs Envelope">
-        <line x1="${padL}" y1="${yAt(maxAbs * 0.6).toFixed(1)}" x2="${W - padR}" y2="${yAt(maxAbs * 0.6).toFixed(1)}" stroke="var(--svg-grid)" stroke-width="1" />
-        <line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="var(--svg-axis)" stroke-width="1" />
-        <line x1="${padL}" y1="${yAt(-maxAbs * 0.6).toFixed(1)}" x2="${W - padR}" y2="${yAt(-maxAbs * 0.6).toFixed(1)}" stroke="var(--svg-grid)" stroke-width="1" />
+      const envPath = envPct
+        .map((v, i) => `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yAt(-v).toFixed(1)}`)
+        .join(" ");
 
-        <text x="${padL - 6}" y="${(yAt(maxAbs * 0.6) + 3).toFixed(1)}" text-anchor="end" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">+${(maxAbs * 0.6).toFixed(1)}%</text>
-        <text x="${padL - 6}" y="${(yZero + 3).toFixed(1)}" text-anchor="end" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">0.0%</text>
-        <text x="${padL - 6}" y="${(yAt(-maxAbs * 0.6) + 3).toFixed(1)}" text-anchor="end" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">-${(maxAbs * 0.6).toFixed(1)}%</text>
+      // Breach bottom dot positioned distinctly below the tip of the red breach bar
+      const pinsHtml = returnsPct
+        .map((r, i) => {
+          if (hits[i] !== 1) return "";
+          const dotY = Math.min(padT + plotH - 3, yAt(r) + 5);
+          return `<circle cx="${xAt(i).toFixed(1)}" cy="${dotY.toFixed(1)}" r="3" fill="var(--down)" />`;
+        })
+        .join("");
 
-        ${barsHtml}
-        <path d="${envPath}" fill="none" stroke="var(--fg)" stroke-width="1.5" />
-        ${pinsHtml}
+      const lastVar = -envPct[N - 1];
+      const lastVarY = Math.max(padT + 8, Math.min(padT + plotH - 8, yAt(lastVar)));
+      const breachTotal = hits.reduce((a, b) => a + b, 0);
+      const tickCount = W > 560 ? 6 : 4;
+      const xTicksHtml = buildXAxisTicks(dates, tickCount, xAt, H - 6, lang, N);
 
-        <text x="${padL}" y="${H - 6}" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${dayWord} 1</text>
-        <text x="${xAt(60).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${dayWord} 60</text>
-        <text x="${xAt(125).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${dayWord} 125</text>
-        <text x="${xAt(185).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${dayWord} 185</text>
-        <text x="${W - padR}" y="${H - 6}" text-anchor="end" font-family="var(--font-mono)" font-size="9.5" fill="var(--fg-muted)">${dayWord} 250</text>
-      </svg>
-    `;
+      const defaultReadout = `${fmtFullDate(dates[N - 1], lang)} · -99% VaR: <strong style="color:var(--fg);">${lastVar.toFixed(2)}%</strong> · ${tr ? "Toplam Aşım" : "Exceptions"}: <strong class="${breachTotal <= 4 ? "qp-up" : breachTotal <= 9 ? "qp-warn" : "qp-down"}">${breachTotal} / ${N}</strong>`;
+
+      container.innerHTML = `
+        <div class="tt-chart-toprow">
+          <div class="tt-chart-legend">
+            <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:#52525B;height:6px;width:6px;"></i>${tr ? "Günlük P&L" : "Daily P&L"}</span>
+            <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--fg);"></i>-99% VaR (${modelName})</span>
+            <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--down);"></i>${tr ? "VaR Aşımı" : "VaR Breach"}</span>
+          </div>
+          <div class="tt-chart-readout" data-ch-readout>${defaultReadout}</div>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;" role="img" aria-label="250-Day VaR Backtesting PnL vs Envelope">
+          ${gridHtml}
+          <line x1="${padL}" y1="${padT + plotH}" x2="${rightAxisX}" y2="${padT + plotH}" stroke="var(--svg-axis)" stroke-width="1" />
+          <line x1="${rightAxisX}" y1="${padT}" x2="${rightAxisX}" y2="${padT + plotH}" stroke="var(--svg-axis)" stroke-width="1" />
+
+          ${barsHtml}
+          <path d="${envPath}" fill="none" stroke="var(--fg)" stroke-width="1.5" />
+          ${pinsHtml}
+
+          <!-- Right-Axis Last Value Tag for -99% VaR Envelope -->
+          <g transform="translate(${rightAxisX + 3}, ${(lastVarY - 8).toFixed(1)})">
+            <rect x="0" y="0" width="52" height="16" rx="2" fill="var(--btn-active-bg)" stroke="var(--btn-active-border)" stroke-width="1" />
+            <text x="26" y="11.5" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--fg)">${lastVar.toFixed(2)}%</text>
+          </g>
+
+          ${xTicksHtml}
+
+          <!-- Interactive Crosshair -->
+          <line data-ch-v x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="var(--fg-muted)" stroke-width="1" stroke-dasharray="2 2" style="display:none;" />
+          <circle data-ch-dot1 cx="0" cy="0" r="3" fill="var(--fg)" stroke="var(--bg)" stroke-width="1.2" style="display:none;" />
+          <circle data-ch-dot2 cx="0" cy="0" r="2.6" fill="var(--fg)" stroke="var(--bg)" stroke-width="1" style="display:none;" />
+          <rect data-ch-hit x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />
+        </svg>
+      `;
+
+      const hit = container.querySelector("[data-ch-hit]");
+      const vLine = container.querySelector("[data-ch-v]");
+      const dot1 = container.querySelector("[data-ch-dot1]");
+      const dot2 = container.querySelector("[data-ch-dot2]");
+      const readout = container.querySelector("[data-ch-readout]");
+
+      hit.addEventListener("mousemove", (e) => {
+        const rect = hit.getBoundingClientRect();
+        const relX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+        const idx = Math.max(0, Math.min(N - 1, Math.round((relX / Math.max(1, rect.width)) * (N - 1))));
+        const cx = xAt(idx).toFixed(1);
+        const rVal = returnsPct[idx];
+        const vVal = -envPct[idx];
+        const isBreach = hits[idx] === 1;
+
+        vLine.setAttribute("x1", cx);
+        vLine.setAttribute("x2", cx);
+        vLine.style.display = "block";
+
+        dot1.setAttribute("cx", cx);
+        dot1.setAttribute("cy", yAt(rVal).toFixed(1));
+        dot1.setAttribute("fill", isBreach ? "var(--down)" : rVal >= 0 ? "var(--up)" : "var(--fg)");
+        dot1.style.display = "block";
+
+        dot2.setAttribute("cx", cx);
+        dot2.setAttribute("cy", yAt(vVal).toFixed(1));
+        dot2.style.display = "block";
+
+        const sign = rVal > 0 ? "+" : "";
+        const pnlCls = isBreach ? "qp-down" : rVal >= 0 ? "qp-up" : "";
+        readout.innerHTML = `${fmtFullDate(dates[idx], lang)} · P&amp;L: <strong class="${pnlCls}">${sign}${rVal.toFixed(2)}%</strong> · 99% VaR: ${vVal.toFixed(2)}%${isBreach ? ` · <strong class="qp-down">[BREACH]</strong>` : ""}`;
+      });
+
+      hit.addEventListener("mouseleave", () => {
+        vLine.style.display = "none";
+        dot1.style.display = "none";
+        dot2.style.display = "none";
+        readout.innerHTML = defaultReadout;
+      });
+    });
   }
 
+  /* =========================================================================
+     5. RISK ATTRIBUTION DUAL BARS (CAPITAL WEIGHT VS EULER COMPONENT VaR)
+     ========================================================================= */
   function renderAttributionBars(container, rows, lang) {
-    if (!container || !rows.length) return;
+    if (!container || !rows || !rows.length) return;
     const tr = lang === "tr";
     const maxVal = Math.max(
       35,
@@ -302,8 +727,11 @@
       .sort((a, b) => b.riskSharePct - a.riskSharePct)
       .map((r) => {
         const wWidth = Math.min(100, (r.weightPct / maxVal) * 100);
-        const rWidth = Math.min(100, (Math.max(0, r.riskSharePct) / maxVal) * 100);
+        const rWidth = Math.min(100, (Math.max(0, Math.abs(r.riskSharePct)) / maxVal) * 100);
         const isOver = r.riskSharePct > r.weightPct * 1.15;
+        const isHedge = r.riskSharePct <= 0 || r.concentrationRatio < 0.75;
+        const barColor = isOver ? "var(--down)" : isHedge ? "var(--up)" : "var(--fg)";
+        const shareCls = isOver ? "qp-down" : isHedge ? "qp-up" : "";
         return `
           <div style="display:flex;flex-direction:column;gap:4px;padding:7px 0;border-bottom:1px solid var(--border-subtle);">
             <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--font-mono);font-size:11px;font-variant-numeric:tabular-nums;">
@@ -311,16 +739,16 @@
               <span>
                 <span style="color:var(--fg-muted);">${tr ? "Ağırlık" : "Wt"}: ${r.weightPct.toFixed(1)}%</span>
                 &nbsp;·&nbsp;
-                <strong class="${isOver ? "qp-down" : ""}" style="color:var(--fg);">${tr ? "cVaR" : "cVaR"}: ${r.riskSharePct.toFixed(1)}%</strong>
+                <strong class="${shareCls}" style="color:var(--fg);">cVaR: ${r.riskSharePct.toFixed(1)}%</strong>
               </span>
             </div>
             <div style="display:grid;grid-template-columns:56px 1fr;align-items:center;gap:8px;">
               <span class="mono" style="font-size:9.5px;color:var(--fg-muted);">${tr ? "AĞIRLIK" : "WEIGHT"}</span>
-              <div class="tt-bar-track"><div class="tt-bar-fill" style="width:${wWidth.toFixed(1)}%;background:var(--fg-soft);"></div></div>
+              <div class="tt-bar-track"><div class="tt-bar-fill" style="width:${wWidth.toFixed(1)}%;background:#52525B;"></div></div>
             </div>
             <div style="display:grid;grid-template-columns:56px 1fr;align-items:center;gap:8px;">
               <span class="mono" style="font-size:9.5px;color:var(--fg-muted);">cVaR %</span>
-              <div class="tt-bar-track"><div class="tt-bar-fill" style="width:${rWidth.toFixed(1)}%;background:${isOver ? "var(--down)" : "var(--fg)"};"></div></div>
+              <div class="tt-bar-track"><div class="tt-bar-fill" style="width:${rWidth.toFixed(1)}%;background:${barColor};"></div></div>
             </div>
           </div>
         `;
@@ -335,6 +763,7 @@
     renderDrawdownChart,
     renderVarDistributionChart,
     renderBacktestChart,
-    renderAttributionBars
+    renderAttributionBars,
+    refreshAllVisibleCharts
   };
 })();

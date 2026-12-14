@@ -64,6 +64,7 @@
 
     function fmtMoney(val, compact) {
       const sym = ccySymbol(state.currency);
+      if (Math.abs(val) < 0.5) return `${sym}0`;
       const abs = Math.abs(val);
       const sign = val < 0 ? "-" : "";
       if (compact && abs >= 1e6) {
@@ -73,6 +74,21 @@
         return `${sign}${sym}${Math.round(abs / 1e3).toLocaleString("en-US")}K`;
       }
       return `${sign}${sym}${Math.round(abs).toLocaleString("en-US")}`;
+    }
+
+    // Formats a VaR loss contribution (positive lossVal => "-1.24%", negative lossVal => "+0.04%" hedge, ~0 => "0.00%", never "--0.00%")
+    function fmtVarLossPct(lossVal) {
+      const v = -Number(lossVal || 0);
+      if (Math.abs(v) < 0.005) return { text: "0.00%", cls: "" };
+      if (v > 0) return { text: `+${v.toFixed(2)}%`, cls: "qp-up" };
+      return { text: `${v.toFixed(2)}%`, cls: "" };
+    }
+
+    function fmtVarLossMoney(lossAmt, compact) {
+      const v = -Number(lossAmt || 0);
+      if (Math.abs(v) < 0.5) return { text: `${ccySymbol(state.currency)}0`, cls: "" };
+      if (v > 0) return { text: `+${fmtMoney(v, compact)}`, cls: "qp-up" };
+      return { text: fmtMoney(v, compact), cls: "" };
     }
 
     /* ------------------------------------------------------------------
@@ -86,7 +102,12 @@
         try {
           localStorage.setItem("qp-theme", next);
         } catch (_) {}
-        if (latestSnapshot) renderOverviewView(latestSnapshot);
+        if (latestSnapshot) {
+          renderOverviewView(latestSnapshot);
+          if (Charts && typeof Charts.refreshAllVisibleCharts === "function") {
+            Charts.refreshAllVisibleCharts();
+          }
+        }
       });
     }
 
@@ -157,6 +178,11 @@
       });
       document.querySelectorAll(".tt-view").forEach((sec) => {
         sec.classList.toggle("is-active", sec.id === `view-${viewId}`);
+      });
+      requestAnimationFrame(() => {
+        if (Charts && typeof Charts.refreshAllVisibleCharts === "function") {
+          Charts.refreshAllVisibleCharts();
+        }
       });
     }
 
@@ -450,8 +476,10 @@
           const attr = snap.attribution[idx];
           if (cell && attr) {
             const isOver = attr.riskSharePct > a.w * 100 * 1.15;
-            cell.textContent = `${attr.riskSharePct.toFixed(1)}%`;
-            cell.className = `num ${isOver ? "qp-down" : ""}`;
+            const isHedge = attr.riskSharePct <= 0 || attr.concentrationRatio < 0.75;
+            const valClean = Math.abs(attr.riskSharePct) < 0.05 ? 0 : attr.riskSharePct;
+            cell.textContent = `${valClean.toFixed(1)}%`;
+            cell.className = `num ${isOver ? "qp-down" : isHedge ? "qp-up" : ""}`;
           }
         });
       }
@@ -468,6 +496,8 @@
           .map((a, idx) => {
             const attr = snap.attribution[idx];
             const isOver = attr.riskSharePct > a.w * 100 * 1.15;
+            const isHedge = attr.riskSharePct <= 0 || attr.concentrationRatio < 0.75;
+            const valClean = Math.abs(attr.riskSharePct) < 0.05 ? 0 : attr.riskSharePct;
             return `
               <tr data-pos-idx="${idx}">
                 <td class="sym" title="${escapeHtml(a.name)}">${escapeHtml(a.ticker)}</td>
@@ -484,7 +514,7 @@
                     aria-label="${escapeHtml(a.ticker)} Weight %"
                   />
                 </td>
-                <td class="num ${isOver ? "qp-down" : ""}" data-cvar-idx="${idx}">${attr.riskSharePct.toFixed(1)}%</td>
+                <td class="num ${isOver ? "qp-down" : isHedge ? "qp-up" : ""}" data-cvar-idx="${idx}">${valClean.toFixed(1)}%</td>
                 <td class="act">
                   ${
                     snap.assets.length > 1
@@ -539,13 +569,13 @@
       const tr = state.lang === "tr";
       const isLight = document.documentElement.dataset.theme === "light";
 
-      // Neutral white KPI values; muted red strictly for negative/threshold-breach risk
+      // Neutral white for baseline metrics; semantic green (#30A46C) for positive ratios; semantic red (#E5484D) for drawdowns/breaches
       document.getElementById("kpi-hist-vol").textContent = `${snap.histVolPct.toFixed(2)}%`;
       document.getElementById("kpi-hist-vol-sub").textContent = `${tr ? "Günlük σ" : "Daily σ"}: ${(snap.histVolPct / Math.sqrt(252)).toFixed(2)}%`;
 
       const ewmaEl = document.getElementById("kpi-ewma-vol");
       ewmaEl.textContent = `${snap.ewmaVolPct.toFixed(2)}%`;
-      ewmaEl.className = `tt-kpi-val ${snap.volRegimeRatio >= 1.20 ? "qp-down" : ""}`;
+      ewmaEl.className = `tt-kpi-val ${snap.volRegimeRatio >= 1.20 ? "qp-down" : snap.volRegimeRatio <= 0.95 ? "qp-up" : ""}`;
       document.getElementById("kpi-ewma-regime").textContent = `${tr ? "Rejim" : "Regime"}: ${snap.volRegimeRatio.toFixed(2)}x`;
       document.getElementById("vol-regime-meta").textContent = `λ = ${state.lambda}`;
 
@@ -556,12 +586,12 @@
       document.getElementById("kpi-beta-sub").textContent = `vs. ${state.benchmark}`;
 
       const sharpeEl = document.getElementById("kpi-sharpe");
-      sharpeEl.textContent = snap.sharpe.toFixed(2);
-      sharpeEl.className = `tt-kpi-val ${snap.sharpe < 0 ? "qp-down" : ""}`;
+      sharpeEl.textContent = `${snap.sharpe > 0 ? "+" : ""}${snap.sharpe.toFixed(2)}`;
+      sharpeEl.className = `tt-kpi-val ${snap.sharpe > 0 ? "qp-up" : snap.sharpe < 0 ? "qp-down" : ""}`;
 
       const sortinoEl = document.getElementById("kpi-sortino");
-      sortinoEl.textContent = snap.sortino.toFixed(2);
-      sortinoEl.className = `tt-kpi-val ${snap.sortino < 0 ? "qp-down" : ""}`;
+      sortinoEl.textContent = `${snap.sortino > 0 ? "+" : ""}${snap.sortino.toFixed(2)}`;
+      sortinoEl.className = `tt-kpi-val ${snap.sortino > 0 ? "qp-up" : snap.sortino < 0 ? "qp-down" : ""}`;
 
       Charts.renderVolatilityChart(
         document.getElementById("chart-volatility"),
@@ -631,10 +661,11 @@
       // Moments & Diagnostics Table
       const momBody = document.getElementById("moments-table-body");
       if (momBody) {
+        const calmar = (snap.sharpe * snap.histVolPct) / Math.abs(snap.maxDrawdownPct);
         const rows = [
           [
             tr ? "Çarpıklık (Skewness)" : "Portfolio Skewness",
-            `<span class="${snap.skewness < -0.25 ? "qp-down" : ""}">${snap.skewness.toFixed(2)}</span>`,
+            `<span class="${snap.skewness < -0.25 ? "qp-down" : snap.skewness > 0.05 ? "qp-up" : ""}">${snap.skewness > 0 ? "+" : ""}${snap.skewness.toFixed(2)}</span>`,
             tr ? "Sol kuyruk asimetrisi" : "Left-tail asymmetry"
           ],
           [
@@ -644,7 +675,7 @@
           ],
           [
             tr ? "EWMA / Tarihsel Vol Oranı" : "EWMA / Hist Vol Ratio",
-            `${snap.volRegimeRatio.toFixed(2)}x`,
+            `<span class="${snap.volRegimeRatio >= 1.20 ? "qp-down" : snap.volRegimeRatio <= 0.96 ? "qp-up" : ""}">${snap.volRegimeRatio.toFixed(2)}x</span>`,
             snap.volRegimeRatio > 1.05
               ? tr ? "Kısa vadeli vol genişlemesi" : "Short-term vol expansion"
               : tr ? "Dengeli volatilite rejimi" : "Contained vol regime"
@@ -655,13 +686,13 @@
             tr ? "Korelasyon-düzeltilmiş genişlik" : "Correlation-adjusted breadth"
           ],
           [
-            tr ? "Çeşitlendirme Risk İndirimi" : "Diversification Benefit",
-            `<span class="qp-up">-${snap.divBenefitPct.toFixed(1)}%</span>`,
-            tr ? "Tekil ağırlıklı vol toplamına göre" : "vs. standalone weighted vol sum"
+            tr ? "Çeşitlendirme Kazancı" : "Diversification Gain",
+            `<span class="qp-up">+${snap.divBenefitPct.toFixed(1)}%</span>`,
+            tr ? "Tekil ağırlıklı vol toplamına göre risk indirimi" : "Risk reduction vs. standalone weighted sum"
           ],
           [
             tr ? "Calmar Oranı (Getiri / |Max DD|)" : "Calmar Ratio (Ret / |Max DD|)",
-            `${((snap.sharpe * snap.histVolPct) / Math.abs(snap.maxDrawdownPct)).toFixed(2)}`,
+            `<span class="${calmar > 0 ? "qp-up" : calmar < 0 ? "qp-down" : ""}">${calmar > 0 ? "+" : ""}${calmar.toFixed(2)}</span>`,
             tr ? "Çekilmeye göre getiri verimi" : "Drawdown-adjusted return"
           ]
         ];
@@ -822,7 +853,7 @@
       document.getElementById("bt-lr-uc").textContent = st.lrUc.toFixed(3);
       const pUcEl = document.getElementById("bt-pval-uc");
       pUcEl.textContent = st.pValUc.toFixed(3);
-      pUcEl.className = st.passUc ? "" : "qp-down";
+      pUcEl.className = st.passUc ? "qp-up" : "qp-down";
 
       document.getElementById("bt-kupiec-note").textContent = st.passUc
         ? tr
@@ -856,7 +887,7 @@
       document.getElementById("bt-n10").textContent = String(st.n10);
       const n11El = document.getElementById("bt-n11");
       n11El.textContent = String(st.n11);
-      n11El.className = st.n11 > 0 ? "qp-down" : "";
+      n11El.className = st.n11 > 0 ? "qp-down" : "qp-up";
 
       Charts.renderBacktestChart(
         document.getElementById("chart-backtest"),
@@ -894,10 +925,10 @@
               <tr style="${mKey === key ? "background:var(--bg-selected);" : ""}">
                 <td><strong>${modelLabels[mKey]}</strong></td>
                 <td class="num">${s.breaches} (${s.obsRatePct.toFixed(1)}%)</td>
-                <td class="num ${s.passUc ? "" : "qp-down"}">${s.lrUc.toFixed(2)} (p=${s.pValUc.toFixed(2)})</td>
-                <td class="num ${s.passInd ? "" : "qp-down"}">${s.lrInd.toFixed(2)} (p=${s.pValInd.toFixed(2)})</td>
-                <td class="num ${s.passCc ? "" : "qp-down"}">${s.lrCc.toFixed(2)} (p=${s.pValCc.toFixed(2)})</td>
-                <td class="num ${s.n11 > 0 ? "qp-down" : ""}">${s.n11}</td>
+                <td class="num ${s.passUc ? "qp-up" : "qp-down"}">${s.lrUc.toFixed(2)} (p=${s.pValUc.toFixed(2)})</td>
+                <td class="num ${s.passInd ? "qp-up" : "qp-down"}">${s.lrInd.toFixed(2)} (p=${s.pValInd.toFixed(2)})</td>
+                <td class="num ${s.passCc ? "qp-up" : "qp-down"}">${s.lrCc.toFixed(2)} (p=${s.pValCc.toFixed(2)})</td>
+                <td class="num ${s.n11 > 0 ? "qp-down" : "qp-up"}">${s.n11}</td>
                 <td class="num"><span class="tt-status-tag ${zCls}">${zTxt}</span></td>
               </tr>
             `;
@@ -948,8 +979,8 @@
       const stBody = document.getElementById("stress-table-body");
       if (stHead && stBody) {
         stHead.innerHTML = tr
-          ? `<th>SEMBOL</th><th class="num">AĞIRLIK</th><th class="num">VARLIK ŞOKU</th><th class="num">PORTFÖY ETKİSİ</th><th class="num">PARASAL P&amp;L</th>`
-          : `<th>SYMBOL</th><th class="num">WEIGHT</th><th class="num">ASSET SHOCK</th><th class="num">PORTFOLIO IMPACT</th><th class="num">MONETARY P&amp;L</th>`;
+          ? `<th>SEMBOL</th><th class="num">AĞ.</th><th class="num">ŞOK</th><th class="num">ETKİ</th><th class="num">PARASAL P&amp;L</th>`
+          : `<th>SYMBOL</th><th class="num">WT</th><th class="num">SHOCK</th><th class="num">IMPACT</th><th class="num">P&amp;L</th>`;
 
         stBody.innerHTML = active.rows
           .map(
@@ -957,9 +988,9 @@
             <tr>
               <td><strong class="mono">${escapeHtml(r.ticker)}</strong></td>
               <td class="num">${r.weightPct.toFixed(1)}%</td>
-              <td class="num ${r.assetShockPct < 0 ? "qp-down" : "qp-up"}">${r.assetShockPct >= 0 ? "+" : ""}${r.assetShockPct.toFixed(1)}%</td>
-              <td class="num ${r.contribPct < 0 ? "qp-down" : "qp-up"}" style="font-weight:600;">${r.contribPct >= 0 ? "+" : ""}${r.contribPct.toFixed(2)}%</td>
-              <td class="num ${r.contribAmt < 0 ? "qp-down" : "qp-up"}">${fmtMoney(r.contribAmt, false)}</td>
+              <td class="num ${r.assetShockPct < 0 ? "qp-down" : r.assetShockPct > 0 ? "qp-up" : ""}">${r.assetShockPct > 0 ? "+" : ""}${r.assetShockPct.toFixed(1)}%</td>
+              <td class="num ${r.contribPct < 0 ? "qp-down" : r.contribPct > 0 ? "qp-up" : ""}" style="font-weight:600;">${r.contribPct > 0 ? "+" : ""}${r.contribPct.toFixed(2)}%</td>
+              <td class="num ${r.contribAmt < 0 ? "qp-down" : r.contribAmt > 0 ? "qp-up" : ""}">${r.contribAmt > 0 ? "+" : ""}${fmtMoney(r.contribAmt, true)}</td>
             </tr>
           `
           )
@@ -989,25 +1020,32 @@
       const rcBody = document.getElementById("rc-table-body");
       if (rcHead && rcBody) {
         rcHead.innerHTML = tr
-          ? `<th>SEMBOL</th><th class="num">AĞIRLIK</th><th class="num">% RİSK PAYI</th><th class="num">COMP. VaR</th><th class="num">PARASAL cVaR</th><th class="num">MARGINAL VaR</th><th class="num">INCREM. VaR</th>`
-          : `<th>SYMBOL</th><th class="num">WEIGHT</th><th class="num">% RISK SHARE</th><th class="num">COMP. VaR</th><th class="num">MONETARY cVaR</th><th class="num">MARGINAL VaR</th><th class="num">INCREM. VaR</th>`;
+          ? `<th>SEMBOL</th><th class="num">AĞ.</th><th class="num">RİSK %</th><th class="num">cVaR</th><th class="num">PARASAL</th><th class="num">mVaR</th><th class="num">iVaR</th>`
+          : `<th>SYMBOL</th><th class="num">WT</th><th class="num">RISK %</th><th class="num">cVaR</th><th class="num">cVaR $</th><th class="num">mVaR</th><th class="num">iVaR</th>`;
 
         rcBody.innerHTML = snap.attribution
           .slice()
           .sort((a, b) => b.riskSharePct - a.riskSharePct)
-          .map(
-            (r) => `
-            <tr>
-              <td><strong class="mono">${escapeHtml(r.ticker)}</strong></td>
-              <td class="num">${r.weightPct.toFixed(1)}%</td>
-              <td class="num ${r.riskSharePct > r.weightPct * 1.15 ? "qp-down" : ""}" style="font-weight:600;">${r.riskSharePct.toFixed(1)}%</td>
-              <td class="num">-${r.compVarPct.toFixed(2)}%</td>
-              <td class="num">${fmtMoney(-r.compVarAmt, false)}</td>
-              <td class="num">-${r.marginalVarPct.toFixed(2)}%</td>
-              <td class="num">-${r.incVarPct.toFixed(2)}%</td>
-            </tr>
-          `
-          )
+          .map((r) => {
+            const isOver = r.riskSharePct > r.weightPct * 1.15;
+            const isHedge = r.riskSharePct <= 0 || r.concentrationRatio < 0.75;
+            const shareClean = Math.abs(r.riskSharePct) < 0.05 ? 0 : r.riskSharePct;
+            const cPct = fmtVarLossPct(r.compVarPct);
+            const cAmt = fmtVarLossMoney(r.compVarAmt, true);
+            const mPct = fmtVarLossPct(r.marginalVarPct);
+            const iPct = fmtVarLossPct(r.incVarPct);
+            return `
+              <tr>
+                <td><strong class="mono">${escapeHtml(r.ticker)}</strong></td>
+                <td class="num">${r.weightPct.toFixed(1)}%</td>
+                <td class="num ${isOver ? "qp-down" : isHedge ? "qp-up" : ""}" style="font-weight:600;">${shareClean > 0 ? "" : ""}${shareClean.toFixed(1)}%</td>
+                <td class="num ${cPct.cls}">${cPct.text}</td>
+                <td class="num ${cAmt.cls}">${cAmt.text}</td>
+                <td class="num ${mPct.cls}">${mPct.text}</td>
+                <td class="num ${iPct.cls}">${iPct.text}</td>
+              </tr>
+            `;
+          })
           .join("");
       }
     }
