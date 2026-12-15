@@ -392,12 +392,13 @@ html[data-theme="dark"] .tt-icon-moon {
 
 .tt-nav-tab:hover {
   color: var(--fg);
+  border-bottom-color: var(--border-strong);
 }
 
 .tt-nav-tab.is-active {
-  color: var(--fg);
+  color: var(--accent);
   font-weight: 600;
-  border-bottom-color: var(--fg);
+  border-bottom-color: var(--accent);
 }
 
 .tt-param-controls {
@@ -722,6 +723,8 @@ html[data-theme="dark"] .tt-icon-moon {
   width: 52px;
   height: 22px;
   padding: 0 5px;
+  -moz-appearance: textfield;
+  appearance: textfield;
   border-radius: 2px;
   border: 1px solid var(--border);
   background: var(--bg);
@@ -732,6 +735,12 @@ html[data-theme="dark"] .tt-icon-moon {
   text-align: right;
   color: var(--fg);
   outline: none;
+}
+
+.tt-weight-input::-webkit-inner-spin-button,
+.tt-weight-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .tt-weight-input:focus {
