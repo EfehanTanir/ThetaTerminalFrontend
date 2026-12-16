@@ -4,6 +4,7 @@
  */
 window.THETATERMINAL_I18N = {
   en: {
+    "top.demoNotice": "DEMO MODE — Backend calculation engine is not connected yet. All market figures and risk metrics shown are illustrative demo data.",
     "top.cmdPlaceholder": "Search command, module, or ticker... (THYAO.IS, Kupiec, FRTB)",
     "top.apiPreview": "PREVIEW · API CONTRACT",
     "top.backLander": "thetapane.com",
@@ -126,6 +127,7 @@ window.THETATERMINAL_I18N = {
   },
 
   tr: {
+    "top.demoNotice": "DEMO MODU — Backend hesaplama motoru henüz bağlı değildir. Gösterilen tüm piyasa verileri ve risk metrikleri demo amaçlıdır.",
     "top.cmdPlaceholder": "Komut, modül veya varlık ara... (THYAO.IS, Kupiec, FRTB)",
     "top.apiPreview": "ÖNİZLEME · API ŞEMASI",
     "top.backLander": "thetapane.com",

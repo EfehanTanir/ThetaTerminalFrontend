@@ -36,6 +36,7 @@ html[data-theme="dark"] {
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.78);
   --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --banner-h: 30px;
   --topbar-h: 46px;
   --ctxbar-h: 40px;
   --sidebar-w: 316px;
@@ -133,11 +134,34 @@ textarea {
 }
 
 /* ==========================================================================
+   TOP RED DEMO / BACKEND NOTICE RIBBON
+   ========================================================================== */
+.tt-demo-ribbon {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  min-height: var(--banner-h);
+  padding: 5px 14px;
+  background: #991B1B;
+  border-bottom: 1px solid #E5484D;
+  color: #FEF2F2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+}
+
+/* ==========================================================================
    TOP TERMINAL HEADER BAR
    ========================================================================== */
 .tt-topbar {
   position: sticky;
-  top: 0;
+  top: var(--banner-h);
   z-index: 50;
   height: var(--topbar-h);
   background: var(--bg);
@@ -349,7 +373,7 @@ html[data-theme="dark"] .tt-icon-moon {
    ========================================================================== */
 .tt-context-bar {
   position: sticky;
-  top: var(--topbar-h);
+  top: calc(var(--banner-h) + var(--topbar-h));
   z-index: 45;
   min-height: var(--ctxbar-h);
   background: var(--bg);
@@ -392,13 +416,12 @@ html[data-theme="dark"] .tt-icon-moon {
 
 .tt-nav-tab:hover {
   color: var(--fg);
-  border-bottom-color: var(--border-strong);
 }
 
 .tt-nav-tab.is-active {
-  color: var(--accent);
+  color: var(--fg);
   font-weight: 600;
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--fg);
 }
 
 .tt-param-controls {
@@ -457,7 +480,7 @@ html[data-theme="dark"] .tt-icon-moon {
 .tt-shell {
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
-  min-height: calc(100vh - var(--topbar-h) - var(--ctxbar-h));
+  min-height: calc(100vh - var(--banner-h) - var(--topbar-h) - var(--ctxbar-h));
 }
 
 /* ==========================================================================
@@ -468,9 +491,9 @@ html[data-theme="dark"] .tt-icon-moon {
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--topbar-h) - var(--ctxbar-h));
+  height: calc(100vh - var(--banner-h) - var(--topbar-h) - var(--ctxbar-h));
   position: sticky;
-  top: calc(var(--topbar-h) + var(--ctxbar-h));
+  top: calc(var(--banner-h) + var(--topbar-h) + var(--ctxbar-h));
   overflow-y: auto;
 }
 
@@ -723,8 +746,6 @@ html[data-theme="dark"] .tt-icon-moon {
   width: 52px;
   height: 22px;
   padding: 0 5px;
-  -moz-appearance: textfield;
-  appearance: textfield;
   border-radius: 2px;
   border: 1px solid var(--border);
   background: var(--bg);
@@ -735,12 +756,6 @@ html[data-theme="dark"] .tt-icon-moon {
   text-align: right;
   color: var(--fg);
   outline: none;
-}
-
-.tt-weight-input::-webkit-inner-spin-button,
-.tt-weight-input::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
 }
 
 .tt-weight-input:focus {
