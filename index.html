@@ -60,11 +60,6 @@
     </div>
 
     <div class="tt-topbar-right">
-      <button type="button" id="api-contract-btn" class="tt-engine-badge" title="Inspect FastAPI Backend JSON Contract">
-        <span class="tt-status-dot" aria-hidden="true"></span>
-        <span data-i18n="top.apiPreview">PREVIEW · API CONTRACT</span>
-      </button>
-
       <div class="tt-lang-switch" role="group" aria-label="Language Switcher">
         <button type="button" class="tt-lang-btn is-active" data-lang-btn="en">EN</button>
         <button type="button" class="tt-lang-btn" data-lang-btn="tr">TR</button>
@@ -941,33 +936,6 @@
         <button type="button" id="cmd-close-btn" class="tt-mini-btn tt-mini-btn--inline">ESC</button>
       </div>
       <div id="cmd-results-list" class="tt-cmd-list"></div>
-    </div>
-  </div>
-
-  <!-- =====================================================================
-       FASTAPI BACKEND JSON CONTRACT PREVIEW MODAL
-       ===================================================================== -->
-  <div id="api-modal" class="tt-modal-backdrop" role="dialog" aria-modal="true" aria-label="Backend API JSON Contract">
-    <div class="tt-modal" style="max-width:740px;">
-      <div class="tt-panel-head" style="padding:12px 16px;border-bottom:1px solid var(--border);margin:0;">
-        <div>
-          <h3 class="tt-panel-title" data-i18n="api.modalTitle">
-            Frontend → FastAPI JSON Contract (api.thetapane.com)
-          </h3>
-          <p class="tt-modal-sub" data-i18n="api.modalSub">
-            Client-side preview adapter active. Bind your Python/FastAPI calculation service directly to this request/response schema.
-          </p>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <button type="button" id="btn-copy-api-json" class="tt-mini-btn tt-mini-btn--inline" data-i18n="common.copyJson">
-            Copy JSON
-          </button>
-          <button type="button" id="api-close-btn" class="tt-mini-btn tt-mini-btn--inline" data-i18n="common.close">
-            Close
-          </button>
-        </div>
-      </div>
-      <pre id="api-json-pre" class="tt-code-pre"></pre>
     </div>
   </div>
 

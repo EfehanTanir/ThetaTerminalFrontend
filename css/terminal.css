@@ -230,36 +230,6 @@ textarea {
   gap: 6px;
 }
 
-.tt-engine-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 2px;
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.03em;
-  color: var(--fg-muted);
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
-}
-
-.tt-engine-badge:hover {
-  border-color: var(--border-strong);
-  color: var(--fg);
-}
-
-.tt-status-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 1px;
-  background: var(--up);
-}
-
 .tt-lang-switch {
   display: inline-flex;
   align-items: center;

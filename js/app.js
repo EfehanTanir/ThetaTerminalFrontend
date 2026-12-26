@@ -1279,12 +1279,11 @@
     }
 
     /* ------------------------------------------------------------------
-       7. COMMAND PALETTE (⌘K / Ctrl+K) & FASTAPI CONTRACT MODAL
+       7. COMMAND PALETTE (⌘K / Ctrl+K)
        ------------------------------------------------------------------ */
     const cmdModal = document.getElementById("cmd-modal");
     const cmdInput = document.getElementById("cmd-search-input");
     const cmdList = document.getElementById("cmd-results-list");
-    const apiModal = document.getElementById("api-modal");
 
     const COMMANDS = [
       { labelTr: "Volatilite, Drawdown & Korelasyon Matrisi", labelEn: "Volatility, Drawdown & Correlation Matrix", tag: "VIEW", run: () => switchView("overview") },
@@ -1297,7 +1296,6 @@
       { labelTr: "Şablon: ABD Teknoloji & Tahvil", labelEn: "Preset: US Tech & Duration", tag: "PRESET", run: () => loadPreset("usTech") },
       { labelTr: "Şablon: BIST 30 Endüstri & Banka", labelEn: "Preset: BIST 30 Industrials & Banks", tag: "PRESET", run: () => loadPreset("bist30") },
       { labelTr: "Ağırlıkları %100'e Tamamla (Normalize)", labelEn: "Normalize Portfolio Weights to 100%", tag: "ACTION", run: () => btnNormalize.click() },
-      { labelTr: "FastAPI Backend JSON Sözleşmesini Aç", labelEn: "Inspect FastAPI Backend JSON Contract", tag: "API", run: () => openApiModal() },
       { labelTr: "Tema Değiştir (Karanlık / Aydınlık)", labelEn: "Toggle Theme (Dark / Light)", tag: "THEME", run: () => themeBtn.click() }
     ];
 
@@ -1354,44 +1352,12 @@
       setTimeout(() => cmdInput.focus(), 20);
     }
 
-    function openApiModal() {
-      if (latestSnapshot) {
-        document.getElementById("api-json-pre").textContent = JSON.stringify(
-          latestSnapshot.apiContract,
-          null,
-          2
-        );
-      }
-      apiModal.classList.add("is-open");
-    }
-
     document.getElementById("cmd-palette-btn").addEventListener("click", openCmdModal);
     document.getElementById("cmd-close-btn").addEventListener("click", () => cmdModal.classList.remove("is-open"));
     cmdInput.addEventListener("input", () => renderCmdList(cmdInput.value));
 
-    document.getElementById("api-contract-btn").addEventListener("click", openApiModal);
-    document.getElementById("api-close-btn").addEventListener("click", () => apiModal.classList.remove("is-open"));
-
-    const copyApiBtn = document.getElementById("btn-copy-api-json");
-    if (copyApiBtn) {
-      copyApiBtn.addEventListener("click", () => {
-        const txt = document.getElementById("api-json-pre").textContent;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(() => {
-            const orig = copyApiBtn.textContent;
-            copyApiBtn.textContent = state.lang === "tr" ? "Kopyalandı ✓" : "Copied ✓";
-            setTimeout(() => {
-              copyApiBtn.textContent = orig;
-            }, 1500);
-          });
-        }
-      });
-    }
-
-    [cmdModal, apiModal].forEach((m) => {
-      m.addEventListener("click", (e) => {
-        if (e.target === m) m.classList.remove("is-open");
-      });
+    cmdModal.addEventListener("click", (e) => {
+      if (e.target === cmdModal) cmdModal.classList.remove("is-open");
     });
 
     document.addEventListener("keydown", (e) => {
@@ -1400,7 +1366,6 @@
         openCmdModal();
       } else if (e.key === "Escape") {
         cmdModal.classList.remove("is-open");
-        apiModal.classList.remove("is-open");
       }
     });
 
