@@ -500,7 +500,6 @@
             <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--down);"></i>99% VaR</span>
             <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--warn);"></i>97.5% ES</span>
           </div>
-          <div class="tt-chart-readout" data-ch-readout>${defaultReadout}</div>
         </div>
         <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;" role="img" aria-label="Return Density VaR and FRTB Expected Shortfall">
           ${yGridHtml}
@@ -535,7 +534,8 @@
       const hit = container.querySelector("[data-ch-hit]");
       const vLine = container.querySelector("[data-ch-v]");
       const dot = container.querySelector("[data-ch-dot]");
-      const readout = container.querySelector("[data-ch-readout]");
+      const readout = document.getElementById("var-density-readout");
+      if (readout) readout.innerHTML = defaultReadout;
 
       hit.addEventListener("mousemove", (e) => {
         const rect = hit.getBoundingClientRect();
@@ -554,13 +554,15 @@
         dot.style.display = "block";
 
         const sign = xVal > 0 ? "+" : "";
-        readout.innerHTML = `${tr ? "Getiri" : "Return"}: <strong class="${inTail ? "qp-down" : xVal >= 0 ? "qp-up" : ""}">${sign}${xVal.toFixed(2)}%</strong> · Student-t PDF: ${pdfFat.toFixed(3)} · Gauss: ${pdfNorm.toFixed(3)}${inTail ? ` · <strong class="qp-down">[TAIL &lt; -VaR]</strong>` : ""}`;
+        if (readout) {
+          readout.innerHTML = `${tr ? "Getiri" : "Return"}: <strong class="${inTail ? "qp-down" : xVal >= 0 ? "qp-up" : ""}">${sign}${xVal.toFixed(2)}%</strong> · Student-t PDF: <strong>${pdfFat.toFixed(3)}</strong> · Gauss: <strong>${pdfNorm.toFixed(3)}</strong>${inTail ? ` · <strong class="qp-down">[TAIL &lt; -VaR]</strong>` : ""}`;
+        }
       });
 
       hit.addEventListener("mouseleave", () => {
         vLine.style.display = "none";
         dot.style.display = "none";
-        readout.innerHTML = defaultReadout;
+        if (readout) readout.innerHTML = defaultReadout;
       });
     });
   }

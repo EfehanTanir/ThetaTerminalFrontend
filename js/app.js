@@ -239,7 +239,7 @@
       const sym = String(rawTicker || "")
         .trim()
         .toUpperCase()
-        .replace(/[^A-Z0-9.\-]/g, "");
+        .replace(/[^A-Z0-9.\-^=]/g, "");
       const w = Math.max(0.5, Math.min(100, Number(rawWeight) || 10));
       if (!sym) return;
 
@@ -261,7 +261,83 @@
         const wInput = document.getElementById("add-weight-input");
         addOrMergePosition(tInput.value, wInput.value);
         tInput.value = "";
+        tInput.dispatchEvent(new Event("input"));
         tInput.focus();
+      });
+    }
+
+    // Live API-backed Ticker Autocomplete inside the native <datalist id="ticker-suggestions">
+    const tickerInputEl = document.getElementById("add-ticker-input");
+    const tickerDatalistEl = document.getElementById("ticker-suggestions");
+    if (tickerInputEl && tickerDatalistEl) {
+      const defaultSuggestionItems = Array.from(tickerDatalistEl.querySelectorAll("option")).map((opt) => ({
+        symbol: opt.value,
+        label: opt.textContent || opt.value
+      }));
+      const tickerSearchCache = new Map();
+      let tickerSearchTimer = null;
+      let tickerSearchAbort = null;
+
+      const renderDatalistOptions = (items) => {
+        const frag = document.createDocumentFragment();
+        items.forEach((item) => {
+          const opt = document.createElement("option");
+          opt.value = item.symbol;
+          opt.textContent = item.label;
+          frag.appendChild(opt);
+        });
+        tickerDatalistEl.replaceChildren(frag);
+      };
+
+      const searchEndpointBase =
+        window.THETAPANE_API_URL
+          ? window.THETAPANE_API_URL.replace(/\/v1\/portfolio\/risk-suite\/?$/, "")
+          : window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+          ? "http://localhost:8000"
+          : "https://api.thetapane.com";
+
+      tickerInputEl.addEventListener("input", () => {
+        const q = tickerInputEl.value.trim();
+        if (tickerSearchTimer) clearTimeout(tickerSearchTimer);
+
+        if (!q) {
+          if (tickerSearchAbort) tickerSearchAbort.abort();
+          renderDatalistOptions(defaultSuggestionItems);
+          return;
+        }
+
+        const cacheKey = q.toLowerCase();
+        if (tickerSearchCache.has(cacheKey)) {
+          renderDatalistOptions(tickerSearchCache.get(cacheKey));
+          return;
+        }
+
+        tickerSearchTimer = setTimeout(async () => {
+          if (tickerSearchAbort) tickerSearchAbort.abort();
+          tickerSearchAbort = new AbortController();
+          try {
+            const url = `${searchEndpointBase}/v1/tickers/search?q=${encodeURIComponent(q)}&limit=12`;
+            const resp = await fetch(url, {
+              headers: { Accept: "application/json" },
+              signal: tickerSearchAbort.signal
+            });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (data && Array.isArray(data.results) && data.results.length > 0) {
+              const items = data.results.map((r) => ({
+                symbol: r.symbol,
+                label: `${r.name} (${r.exchange})`
+              }));
+              tickerSearchCache.set(cacheKey, items);
+              // Only update if input still corresponds to this search
+              if (tickerInputEl.value.trim().toLowerCase() === cacheKey) {
+                renderDatalistOptions(items);
+              }
+            }
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+          }
+        }, 180);
       });
     }
 
@@ -1355,14 +1431,7 @@
     function updateCalcMetadataBar(mode, meta, errorMsg) {
       const stampEl = document.getElementById("calc-data-stamp");
       const dotEl = document.getElementById("calc-meta-dot");
-      const demoRibbon = document.getElementById("demo-notice-ribbon");
       const tr = state.lang === "tr";
-
-      if (demoRibbon) {
-        const hideDemo = mode === "live";
-        demoRibbon.classList.toggle("is-hidden", hideDemo);
-        document.documentElement.style.setProperty("--banner-h", hideDemo ? "0px" : "30px");
-      }
 
       if (!stampEl || !dotEl) return;
 

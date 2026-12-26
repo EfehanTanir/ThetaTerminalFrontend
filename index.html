@@ -33,15 +33,6 @@
 </head>
 <body>
   <!-- =====================================================================
-       TOP DEMO / BACKEND-PENDING NOTICE RIBBON
-       ===================================================================== -->
-  <div id="demo-notice-ribbon" class="tt-demo-ribbon" role="status" aria-live="polite">
-    <span class="tt-demo-ribbon-text" data-i18n="top.demoNotice">
-      DEMO MODE — Backend calculation engine is not connected yet. All market figures and risk metrics shown are illustrative demo data.
-    </span>
-  </div>
-
-  <!-- =====================================================================
        TOP TERMINAL HEADER BAR
        ===================================================================== -->
   <header class="tt-topbar">
@@ -505,13 +496,14 @@
 
         <!-- Return Density Chart -->
         <div class="tt-panel">
-          <div class="tt-panel-head">
+          <div class="tt-panel-head tt-panel-head--density">
             <div class="tt-title-row">
               <h3 class="tt-panel-title" data-i18n="var.distChart.title">
                 Return Density: 99% VaR Cutoff &amp; 97.5% FRTB ES Tail
               </h3>
               <span class="tt-info-tip" tabindex="0" data-i18n-tip="var.distChart.tip" aria-label="Density Chart Info">i</span>
             </div>
+            <div id="var-density-readout" class="tt-density-readout" aria-live="polite"></div>
             <div class="tt-seg-group" id="var-chart-model-tabs">
               <button type="button" class="tt-seg-btn is-active" data-var-focus="mc">Monte Carlo (10k)</button>
               <button type="button" class="tt-seg-btn" data-var-focus="hist">Historical</button>
