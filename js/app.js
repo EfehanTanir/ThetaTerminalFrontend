@@ -598,13 +598,15 @@
         snap.volSeriesHist,
         snap.volSeriesEwma,
         state.lambda,
-        state.lang
+        state.lang,
+        snap.chartDates
       );
       Charts.renderDrawdownChart(
         document.getElementById("chart-drawdown"),
         snap.ddSeries,
         snap.maxDrawdownPct,
-        state.lang
+        state.lang,
+        snap.chartDates
       );
 
       // Clean High-Contrast Monochrome / Two-Tone Correlation Matrix
@@ -895,7 +897,8 @@
         snap.backtest.envelopesPct[key],
         st.hits,
         modelLabels[key],
-        state.lang
+        state.lang,
+        snap.backtest.dates
       );
 
       // Tri-Model Scorecard Table
@@ -1326,22 +1329,141 @@
     });
 
     /* ------------------------------------------------------------------
-       8. MASTER RECOMPUTE & RENDER PIPELINE
+       8. MASTER RECOMPUTE, LIVE API CONNECTOR & DATA FRESHNESS TIMESTAMP
        ------------------------------------------------------------------ */
-    function recomputeAndRender(rebuildSidebarTable) {
-      latestSnapshot = Engine.computePortfolioSnapshot(state);
-      if (rebuildSidebarTable) {
-        renderSidebarPositions(latestSnapshot);
-      } else {
-        updateSidebarSummaryAndCvarCells(latestSnapshot);
+    const API_ENDPOINT =
+      window.THETAPANE_API_URL ||
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+        ? "http://localhost:8000/v1/portfolio/risk-suite"
+        : "https://api.thetapane.com/v1/portfolio/risk-suite");
+
+    let liveFetchTimer = null;
+    let liveAbortCtrl = null;
+    let isLiveBackend = false;
+
+    function fmtUtcStamp(isoStr) {
+      const d = isoStr ? new Date(isoStr) : new Date();
+      if (isNaN(d.getTime())) return String(isoStr || "");
+      const yyyy = d.getUTCFullYear();
+      const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const dd = String(d.getUTCDate()).padStart(2, "0");
+      const hh = String(d.getUTCHours()).padStart(2, "0");
+      const mi = String(d.getUTCMinutes()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd} ${hh}:${mi} UTC`;
+    }
+
+    function updateCalcMetadataBar(mode, meta, errorMsg) {
+      const stampEl = document.getElementById("calc-data-stamp");
+      const dotEl = document.getElementById("calc-meta-dot");
+      const demoRibbon = document.getElementById("demo-notice-ribbon");
+      const tr = state.lang === "tr";
+
+      if (demoRibbon) {
+        const hideDemo = mode === "live";
+        demoRibbon.classList.toggle("is-hidden", hideDemo);
+        document.documentElement.style.setProperty("--banner-h", hideDemo ? "0px" : "30px");
       }
 
-      renderContextMetrics(latestSnapshot);
-      renderOverviewView(latestSnapshot);
-      renderVarEsView(latestSnapshot);
-      renderBacktestView(latestSnapshot);
-      renderStressView(latestSnapshot);
-      renderAttributionView(latestSnapshot);
+      if (!stampEl || !dotEl) return;
+
+      if (mode === "loading") {
+        dotEl.className = "tt-calc-meta-dot is-loading";
+        stampEl.textContent = tr
+          ? "Canlı piyasa verileriyle yeniden hesaplanıyor…"
+          : "Recalculating with live market data…";
+        return;
+      }
+
+      if (mode === "live" && meta) {
+        dotEl.className = "tt-calc-meta-dot is-live";
+        const asOf = meta.last_market_date || "";
+        const fetched = fmtUtcStamp(meta.fetched_at_utc);
+        stampEl.textContent = tr
+          ? `Bu hesaplamalar ${asOf} piyasa verileriyle yapılmıştır · Çekim: ${fetched}`
+          : `Calculations made with market data as of ${asOf} · Fetched ${fetched}`;
+        return;
+      }
+
+      dotEl.className = "tt-calc-meta-dot";
+      const nowStamp = fmtUtcStamp();
+      const suffix = errorMsg ? ` (${errorMsg})` : "";
+      stampEl.textContent = tr
+        ? `Demo önizleme · Hesaplama: ${nowStamp}${suffix}`
+        : `Calculations made with demo preview data · ${nowStamp}${suffix}`;
+    }
+
+    function renderAllViews(snap, rebuildSidebarTable) {
+      if (rebuildSidebarTable) {
+        renderSidebarPositions(snap);
+      } else {
+        updateSidebarSummaryAndCvarCells(snap);
+      }
+      renderContextMetrics(snap);
+      renderOverviewView(snap);
+      renderVarEsView(snap);
+      renderBacktestView(snap);
+      renderStressView(snap);
+      renderAttributionView(snap);
+    }
+
+    function scheduleLiveBackendFetch(rebuildSidebarTable) {
+      if (liveFetchTimer) clearTimeout(liveFetchTimer);
+      liveFetchTimer = setTimeout(async () => {
+        if (liveAbortCtrl) liveAbortCtrl.abort();
+        liveAbortCtrl = new AbortController();
+
+        const reqBody = {
+          base_currency: state.currency,
+          notional_value: state.notional,
+          lookback_days: state.lookback,
+          horizon_days: state.horizon,
+          ewma_lambda: state.lambda,
+          benchmark: state.benchmark,
+          positions: state.positions.map((p) => ({
+            ticker: p.ticker,
+            weight: Number(p.weight) || 0
+          })).filter((p) => p.weight > 0),
+          custom_stress_vector: state.customStress
+        };
+
+        if (!reqBody.positions.length) return;
+        updateCalcMetadataBar("loading");
+
+        try {
+          const resp = await fetch(API_ENDPOINT, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify(reqBody),
+            signal: liveAbortCtrl.signal
+          });
+          if (!resp.ok) {
+            throw new Error(`HTTP ${resp.status}`);
+          }
+          const liveSnap = await resp.json();
+          if (liveSnap && liveSnap.status === "ok" && liveSnap.varModels) {
+            isLiveBackend = true;
+            latestSnapshot = liveSnap;
+            renderAllViews(latestSnapshot, rebuildSidebarTable);
+            updateCalcMetadataBar("live", liveSnap.data_meta);
+            return;
+          }
+          throw new Error("Invalid response");
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          isLiveBackend = false;
+          updateCalcMetadataBar("demo", null, state.lang === "tr" ? "Backend çevrimdışı" : "Backend offline");
+        }
+      }, 350);
+    }
+
+    function recomputeAndRender(rebuildSidebarTable) {
+      // Immediate responsive preview so UI never lags while live FastAPI engine computes
+      if (!isLiveBackend) {
+        latestSnapshot = Engine.computePortfolioSnapshot(state);
+        renderAllViews(latestSnapshot, rebuildSidebarTable);
+        updateCalcMetadataBar("demo");
+      }
+      scheduleLiveBackendFetch(rebuildSidebarTable);
     }
 
     // Boot in English

@@ -35,7 +35,7 @@
   <!-- =====================================================================
        TOP DEMO / BACKEND-PENDING NOTICE RIBBON
        ===================================================================== -->
-  <div class="tt-demo-ribbon" role="status" aria-live="polite">
+  <div id="demo-notice-ribbon" class="tt-demo-ribbon" role="status" aria-live="polite">
     <span class="tt-demo-ribbon-text" data-i18n="top.demoNotice">
       DEMO MODE — Backend calculation engine is not connected yet. All market figures and risk metrics shown are illustrative demo data.
     </span>
@@ -52,7 +52,7 @@
         </svg>
       </button>
 
-      <a href="../index.html" class="tt-brand" title="ThetaPane Home">
+      <a href="https://thetapane.com" class="tt-brand" title="ThetaPane Home">
         <svg width="20" height="20" viewBox="0 0 28 28" fill="none" aria-hidden="true">
           <rect x="1" y="1" width="26" height="26" rx="2" fill="#101012" stroke="#222225" />
           <path d="M14 6.2L22.2 20.6H5.8L14 6.2Z" stroke="#F4F4F5" stroke-width="1.8" stroke-linejoin="round" />
@@ -89,7 +89,7 @@
         </svg>
       </button>
 
-      <a href="../index.html" class="tt-home-link">
+      <a href="https://thetapane.com" class="tt-home-link">
         <span data-i18n="top.backLander">thetapane.com</span>
         <span aria-hidden="true">↗</span>
       </a>
@@ -321,6 +321,11 @@
          RIGHT HAIRLINE TERMINAL GRID (ZERO FLOATING CARD GAPS)
          =================================================================== -->
     <main class="tt-main">
+      <!-- Subtle Calculation Data Freshness Strip (Top-Right of Analytical Workspace) -->
+      <div class="tt-calc-meta-bar" aria-live="polite">
+        <span id="calc-meta-dot" class="tt-calc-meta-dot" aria-hidden="true"></span>
+        <span id="calc-data-stamp" class="mono">Initializing risk engine…</span>
+      </div>
       <!-- =================================================================
            VIEW 01: VOLATILITY (HIST + EWMA), MAX DD, BETA, SHARPE/SORTINO & CORRELATION
            ================================================================= -->

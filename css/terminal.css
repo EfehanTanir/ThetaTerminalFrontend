@@ -815,6 +815,41 @@ html[data-theme="dark"] .tt-icon-moon {
   max-width: 100%;
 }
 
+.tt-calc-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  padding: 5px 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--fg-soft);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-calc-meta-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--fg-soft);
+  flex-shrink: 0;
+}
+
+.tt-calc-meta-dot.is-live {
+  background: var(--up);
+}
+
+.tt-calc-meta-dot.is-loading {
+  background: var(--warn);
+}
+
+.tt-demo-ribbon.is-hidden {
+  display: none;
+}
+
 .tt-view {
   display: none;
   flex-direction: column;

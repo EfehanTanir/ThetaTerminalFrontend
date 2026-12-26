@@ -111,10 +111,23 @@
       .join("");
   }
 
+  function resolveDates(count, isoDates) {
+    if (Array.isArray(isoDates) && isoDates.length === count) {
+      return isoDates.map((s) => {
+        const parts = String(s).split("-");
+        if (parts.length === 3) {
+          return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0);
+        }
+        return new Date(s);
+      });
+    }
+    return getTradingDates(count);
+  }
+
   /* =========================================================================
      1. HISTORICAL VS. EWMA DYNAMIC VOLATILITY (RIGHT Y-AXIS, 5 TICKS, CROSSHAIR)
      ========================================================================= */
-  function renderVolatilityChart(container, histSeries, ewmaSeries, lambdaVal, lang) {
+  function renderVolatilityChart(container, histSeries, ewmaSeries, lambdaVal, lang, isoDates) {
     if (!container || !histSeries || !histSeries.length) return;
 
     mountResponsive(container, (W) => {
@@ -137,7 +150,7 @@
       const span = Math.max(1, maxV - minV);
 
       const N = histSeries.length;
-      const dates = getTradingDates(N);
+      const dates = resolveDates(N, isoDates);
       const xAt = (i) => padL + (i / (N - 1)) * plotW;
       const yAt = (v) => padT + plotH - ((v - minV) / span) * plotH;
 
@@ -235,7 +248,7 @@
   /* =========================================================================
      2. UNDERWATER MAX DRAWDOWN (0.0% BASELINE, SUBTLE RED AREA, TROUGH BELOW)
      ========================================================================= */
-  function renderDrawdownChart(container, ddSeries, maxDdPct, lang) {
+  function renderDrawdownChart(container, ddSeries, maxDdPct, lang, isoDates) {
     if (!container || !ddSeries || !ddSeries.length) return;
 
     mountResponsive(container, (W) => {
@@ -250,7 +263,7 @@
       const rightAxisX = padL + plotW;
 
       const N = ddSeries.length;
-      const dates = getTradingDates(N);
+      const dates = resolveDates(N, isoDates);
 
       let troughIdx = 0;
       ddSeries.forEach((v, idx) => {
@@ -555,7 +568,7 @@
   /* =========================================================================
      4. BACKTESTING 250D DAILY P&L VS DYNAMIC 99% VaR (VISIBLE BARS, BREACH PINS)
      ========================================================================= */
-  function renderBacktestChart(container, returnsPct, envPct, hits, modelName, lang) {
+  function renderBacktestChart(container, returnsPct, envPct, hits, modelName, lang, isoDates) {
     if (!container || !returnsPct || !returnsPct.length) return;
 
     mountResponsive(container, (W) => {
@@ -570,7 +583,7 @@
       const rightAxisX = padL + plotW;
 
       const N = returnsPct.length;
-      const dates = getTradingDates(N);
+      const dates = resolveDates(N, isoDates);
 
       const rawMaxAbs = Math.max(
         Math.max.apply(null, returnsPct.map(Math.abs)),
