@@ -179,13 +179,13 @@
       const tickCount = W > 520 ? 6 : 4;
       const xTicksHtml = buildXAxisTicks(dates, tickCount, xAt, H - 6, lang, N);
 
-      const defaultReadout = `${fmtFullDate(dates[N - 1], lang)} · EWMA: <strong style="color:var(--fg);">${lastEwma.toFixed(2)}%</strong> · ${tr ? "Tarihsel" : "Hist"}: ${lastHist.toFixed(2)}%`;
+      const defaultReadout = `${fmtFullDate(dates[N - 1], lang)} · EWMA: <strong style="color:var(--fg);">${lastEwma.toFixed(2)}%</strong> · ${tr ? "21G Vol" : "21D Roll"}: ${lastHist.toFixed(2)}%`;
 
       container.innerHTML = `
         <div class="tt-chart-toprow">
           <div class="tt-chart-legend">
             <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--fg);"></i>EWMA (λ=${lambdaVal})</span>
-            <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--fg-soft);"></i>${tr ? "Tarihsel Pencere" : "Historical Rolling"}</span>
+            <span class="tt-legend-item"><i class="tt-legend-swatch" style="background:var(--fg-soft);"></i>${tr ? "21G Hareketli Vol" : "21D Rolling Vol"}</span>
           </div>
           <div class="tt-chart-readout" data-ch-readout>${defaultReadout}</div>
         </div>
@@ -233,7 +233,7 @@
         dot2.setAttribute("cx", cx);
         dot2.setAttribute("cy", yAt(histSeries[idx]).toFixed(1));
         dot2.style.display = "block";
-        readout.innerHTML = `${fmtFullDate(dates[idx], lang)} · EWMA: <strong style="color:var(--fg);">${ewmaSeries[idx].toFixed(2)}%</strong> · ${tr ? "Tarihsel" : "Hist"}: ${histSeries[idx].toFixed(2)}%`;
+        readout.innerHTML = `${fmtFullDate(dates[idx], lang)} · EWMA: <strong style="color:var(--fg);">${ewmaSeries[idx].toFixed(2)}%</strong> · ${tr ? "21G Vol" : "21D Roll"}: ${histSeries[idx].toFixed(2)}%`;
       });
 
       hit.addEventListener("mouseleave", () => {
@@ -329,7 +329,7 @@
 
           <!-- Trough Marker & Label cleanly placed in bottom clearance below curve -->
           <circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="2.8" fill="var(--down)" />
-          <text x="${troughLabelX.toFixed(1)}" y="${troughLabelY.toFixed(1)}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--down)">${tr ? "DİP" : "TROUGH"} ${maxDdPct.toFixed(2)}%</text>
+          <text x="${troughLabelX.toFixed(1)}" y="${troughLabelY.toFixed(1)}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="600" fill="var(--down)">${tr ? "DİP" : "TROUGH"} ${seriesTrough.toFixed(2)}%</text>
 
           <!-- Right-Axis Last Value Tag -->
           <g transform="translate(${rightAxisX + 3}, ${(lastY - 8).toFixed(1)})">
@@ -392,10 +392,21 @@
 
       const m = snap.varModels[focusModelKey] || snap.varModels.mc;
       const paramM = snap.varModels.param;
-      const sigma = Math.max(0.45, paramM.var99Pct / 2.3263);
+      const mu = Number.isFinite(snap.varModels.horizonMeanPct) ? snap.varModels.horizonMeanPct : 0.0;
+      const sigma = Math.max(
+        0.25,
+        Number.isFinite(snap.varModels.horizonSigmaPct)
+          ? snap.varModels.horizonSigmaPct
+          : paramM.var99Pct / 2.326348
+      );
+      // Exact variance-matched Student-t(nu=5) PDF:
+      // s = sigma * sqrt((nu - 2) / nu), c = Gamma((nu+1)/2) / (sqrt(nu*pi) * Gamma(nu/2)) = 8 / (3*pi*sqrt(5))
+      const nu = 5;
+      const tScale = sigma * Math.sqrt((nu - 2) / nu);
+      const tConst = 8 / (3 * Math.PI * Math.sqrt(5));
 
       // Symmetric range guaranteeing >= 7 clean ticks (e.g. -6%, -4%, -2%, 0%, +2%, +4%, +6%)
-      const neededExtent = Math.max(6.4, sigma * 4.1, m.es975Pct * 1.45, m.var99Pct * 1.45);
+      const neededExtent = Math.max(6.4, Math.abs(mu) + sigma * 4.1, m.es975Pct * 1.45, m.var99Pct * 1.45);
       let tickStep = 2;
       if (neededExtent > 10 && neededExtent <= 16) tickStep = 4;
       else if (neededExtent > 16) tickStep = 5;
@@ -412,10 +423,10 @@
       let maxDensity = 0;
 
       function evalPdf(x) {
-        const z = x / sigma;
+        const z = (x - mu) / sigma;
         const pdfNorm = Math.exp(-0.5 * z * z) / (sigma * Math.sqrt(2 * Math.PI));
-        const skewShift = z < 0 ? z * 0.85 : z * 1.08;
-        const pdfFat = (Math.pow(1 + (skewShift * skewShift) / 4.5, -2.75) * 1.05) / (sigma * Math.sqrt(2 * Math.PI));
+        const t = (x - mu) / tScale;
+        const pdfFat = (tConst / tScale) * Math.pow(1 + (t * t) / nu, -3);
         return { pdfNorm, pdfFat };
       }
 

@@ -646,8 +646,9 @@
       const isLight = document.documentElement.dataset.theme === "light";
 
       // Neutral white for baseline metrics; semantic green (#30A46C) for positive ratios; semantic red (#E5484D) for drawdowns/breaches
+      const annDays = snap.annDays || 252;
       document.getElementById("kpi-hist-vol").textContent = `${snap.histVolPct.toFixed(2)}%`;
-      document.getElementById("kpi-hist-vol-sub").textContent = `${tr ? "Günlük σ" : "Daily σ"}: ${(snap.histVolPct / Math.sqrt(252)).toFixed(2)}%`;
+      document.getElementById("kpi-hist-vol-sub").textContent = `${tr ? "Günlük σ" : "Daily σ"}: ${(snap.histVolPct / Math.sqrt(annDays)).toFixed(2)}%`;
 
       const ewmaEl = document.getElementById("kpi-ewma-vol");
       ewmaEl.textContent = `${snap.ewmaVolPct.toFixed(2)}%`;
@@ -739,7 +740,16 @@
       // Moments & Diagnostics Table
       const momBody = document.getElementById("moments-table-body");
       if (momBody) {
-        const calmar = (snap.sharpe * snap.histVolPct) / Math.abs(snap.maxDrawdownPct);
+        const hasExactCalmar = Object.prototype.hasOwnProperty.call(snap, "calmar");
+        const calmar = hasExactCalmar
+          ? snap.calmar
+          : Math.abs(snap.maxDrawdownPct) >= 1e-4
+          ? (snap.sharpe * snap.histVolPct + state.rf) / Math.abs(snap.maxDrawdownPct)
+          : null;
+        const calmarHtml =
+          calmar === null || !Number.isFinite(calmar)
+            ? `<span style="color:var(--fg-muted);">—</span>`
+            : `<span class="${calmar > 0 ? "qp-up" : calmar < 0 ? "qp-down" : ""}">${calmar > 0 ? "+" : ""}${calmar.toFixed(2)}</span>`;
         const rows = [
           [
             tr ? "Çarpıklık (Skewness)" : "Portfolio Skewness",
@@ -748,7 +758,7 @@
           ],
           [
             tr ? "Aşırı Basıklık (Excess Kurtosis)" : "Excess Kurtosis",
-            `<span class="${snap.kurtosis > 1.5 ? "qp-down" : ""}">+${snap.kurtosis.toFixed(2)}</span>`,
+            `<span class="${snap.kurtosis > 1.5 ? "qp-down" : ""}">${snap.kurtosis > 0 ? "+" : ""}${snap.kurtosis.toFixed(2)}</span>`,
             tr ? "Normal = 0.00 (Leptokurtik)" : "Gaussian = 0.00 (Fat-tailed)"
           ],
           [
@@ -769,9 +779,9 @@
             tr ? "Tekil ağırlıklı vol toplamına göre risk indirimi" : "Risk reduction vs. standalone weighted sum"
           ],
           [
-            tr ? "Calmar Oranı (Getiri / |Max DD|)" : "Calmar Ratio (Ret / |Max DD|)",
-            `<span class="${calmar > 0 ? "qp-up" : calmar < 0 ? "qp-down" : ""}">${calmar > 0 ? "+" : ""}${calmar.toFixed(2)}</span>`,
-            tr ? "Çekilmeye göre getiri verimi" : "Drawdown-adjusted return"
+            tr ? "Calmar Oranı (CAGR / |Max DD|)" : "Calmar Ratio (CAGR / |Max DD|)",
+            calmarHtml,
+            tr ? "Çekilmeye göre yıllık bileşik getiri" : "Compound annual return / |Max DD|"
           ]
         ];
         momBody.innerHTML = rows
@@ -937,9 +947,13 @@
         ? tr
           ? `LR_uc (${st.lrUc.toFixed(2)}) < 3.841: Aşım sıklığı %99 güven düzeyiyle uyumlu.`
           : `LR_uc (${st.lrUc.toFixed(2)}) < 3.841: Exception frequency consistent with 99% calibration.`
+        : st.obsRatePct < 1.0
+        ? tr
+          ? `LR_uc (${st.lrUc.toFixed(2)}) > 3.841: Aşım oranı %1'in altında — model fazla muhafazakâr (kuyruk riskini abartıyor).`
+          : `LR_uc (${st.lrUc.toFixed(2)}) > 3.841: Exception rate below 1% — model is overly conservative (overestimates tail risk).`
         : tr
-        ? `LR_uc (${st.lrUc.toFixed(2)}) > 3.841: Model kuyruk riskini eksik tahmin ediyor.`
-        : `LR_uc (${st.lrUc.toFixed(2)}) > 3.841: Model systematically underestimates tail losses.`;
+        ? `LR_uc (${st.lrUc.toFixed(2)}) > 3.841: Aşım oranı %1'in üzerinde — model kuyruk riskini eksik tahmin ediyor.`
+        : `LR_uc (${st.lrUc.toFixed(2)}) > 3.841: Exception rate exceeds 1% — model systematically underestimates tail losses.`;
 
       // Christoffersen
       const cPass = st.passInd && st.passCc;
@@ -1146,7 +1160,7 @@
         },
         {
           tag: tr ? "PARAMETRİK %99 VaR & FRTB %97,5 ES" : "PARAMETRIC 99% VaR & FRTB 97.5% ES",
-          body: "VaR_0.99 = -(μ_p - 2.3263 · σ_p)√h   |   ES_0.975 = -μ_p·h + σ_p√h · [φ(z_0.975) / 0.025]"
+          body: "VaR_0.99 = -μ_p·h + 2.3263 · σ_p√h   |   ES_0.975 = -μ_p·h + σ_p√h · [φ(z_0.975) / 0.025]"
         },
         {
           tag: tr ? "CHOLESKY MONTE CARLO & KALIN KUYRUK ES" : "CHOLESKY MONTE CARLO & FAT-TAIL ES",
@@ -1154,7 +1168,7 @@
         },
         {
           tag: tr ? "EULER RİSK KATKISI (COMPONENT VaR)" : "EULER RISK ATTRIBUTION (COMPONENT VaR)",
-          body: "mVaR_i = ∂VaR_p / ∂w_i = (Σ w)_i / σ_p · z_α   |   cVaR_i = w_i · mVaR_i   (Σ cVaR_i = VaR_p)"
+          body: "mVaR_i = ∂VaR_p / ∂w_i = -μ_i·h + k_α · (Σ_h w)_i / σ_h   |   cVaR_i = w_i · mVaR_i   (Σ cVaR_i = VaR_p)"
         },
         {
           tag: tr ? "KUPIEC POF & CHRISTOFFERSEN BACKTESTING" : "KUPIEC POF & CHRISTOFFERSEN BACKTESTING",
@@ -1196,7 +1210,7 @@
 
       const datasources = tr
         ? [
-            "<strong>Kurumsal İşlem Düzeltmeli Seriler:</strong> BIST, XETRA, NYSE/NASDAQ temettü ve bölünme arındırılmış günlük log-getirileri ile TEFAS günlük fon birim pay değerleri.",
+            "<strong>Kurumsal İşlem Düzeltmeli Seriler:</strong> BIST, XETRA, NYSE/NASDAQ temettü ve bölünme arındırılmış günlük basit ayrık getirileri ile TEFAS günlük fon birim pay değerleri.",
             "<strong>Asenkron Borsa Saat Senkronizasyonu:</strong> BIST (18:10 TSI), XETRA (17:30 CET) ve NYSE (16:00 EST) farklı saatlerde kapandığından sahte düşük korelasyonu önlemek için örtüşmeli USD-düzeltilmiş pencereler kullanılır.",
             "<strong>Kur & Getiri Eğrileri:</strong> Çoklu döviz çevrimi ve Sharpe artık getirisi için TCMB, ECB ve FRED (SOFR / 10Y) serileri.",
             "<strong>Backend Hesaplama Katmanı:</strong> `api.thetapane.com` üzerinde Python FastAPI + vektörel NumPy/SciPy/ARCH servisi."
