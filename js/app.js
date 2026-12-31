@@ -659,7 +659,10 @@
       document.getElementById("kpi-max-dd").textContent = `${snap.maxDrawdownPct.toFixed(2)}%`;
       document.getElementById("kpi-max-dd-amt").textContent = fmtMoney((snap.maxDrawdownPct / 100) * snap.notional, true);
 
-      document.getElementById("kpi-beta").textContent = snap.portBeta.toFixed(2);
+      document.getElementById("kpi-beta").textContent =
+        snap.portBeta !== null && snap.portBeta !== undefined && Number.isFinite(snap.portBeta)
+          ? snap.portBeta.toFixed(2)
+          : "N/A";
       document.getElementById("kpi-beta-sub").textContent = `vs. ${state.benchmark}`;
 
       const sharpeEl = document.getElementById("kpi-sharpe");
@@ -895,8 +898,8 @@
       const st = snap.backtest.stats[key];
       const modelLabels = {
         mc: "MC + EWMA",
-        hist: tr ? "Tarihsel (250G)" : "Historical (250D)",
-        param: tr ? "Sabit Normal" : "Static Gaussian"
+        hist: tr ? `Tarihsel (${state.lookback}G)` : `Historical (${state.lookback}D)`,
+        param: tr ? "Parametrik (EWMA)" : "Parametric (EWMA)"
       };
 
       // Localize backtest segmented tabs
