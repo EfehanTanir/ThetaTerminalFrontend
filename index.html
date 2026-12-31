@@ -218,31 +218,21 @@
           <span data-i18n="sb.addTitle">ADD POSITION (TICKER + WT %)</span>
         </div>
         <form id="add-position-form" class="tt-add-form" autocomplete="off">
-          <input
-            id="add-ticker-input"
-            type="text"
-            list="ticker-suggestions"
-            class="tt-input mono"
-            placeholder="Ticker (e.g. AAPL, TUPRS.IS)"
-            data-i18n-placeholder="sb.tickerPh"
-            required
-          />
-          <datalist id="ticker-suggestions">
-            <option value="NVDA">NVIDIA Corp (NASDAQ)</option>
-            <option value="AAPL">Apple Inc (NASDAQ)</option>
-            <option value="MSFT">Microsoft Corp (NASDAQ)</option>
-            <option value="SPY">S&amp;P 500 ETF (NYSE)</option>
-            <option value="TLT">20+ Yr US Treasury (NASDAQ)</option>
-            <option value="GLD">SPDR Gold Trust (NYSE)</option>
-            <option value="SAP.DE">SAP SE (XETRA)</option>
-            <option value="THYAO.IS">Turkish Airlines (BIST)</option>
-            <option value="ASELS.IS">Aselsan (BIST)</option>
-            <option value="GARAN.IS">Garanti BBVA (BIST)</option>
-            <option value="TUPRS.IS">Tupras (BIST)</option>
-            <option value="BIMAS.IS">BIM Stores (BIST)</option>
-            <option value="KCHOL.IS">Koc Holding (BIST)</option>
-            <option value="PPF-TR">TEFAS Money Market Fund</option>
-          </datalist>
+          <div class="tt-ticker-search-wrap">
+            <input
+              id="add-ticker-input"
+              type="text"
+              class="tt-input mono"
+              placeholder="Ticker (e.g. AAPL, TUPRS.IS)"
+              data-i18n-placeholder="sb.tickerPh"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="ticker-dropdown"
+              required
+            />
+            <div id="ticker-dropdown" class="tt-ticker-dropdown" role="listbox" hidden></div>
+          </div>
           <input
             id="add-weight-input"
             type="number"
@@ -725,8 +715,7 @@
           </button>
         </div>
 
-        <div class="tt-grid-2">
-          <!-- Custom Shock Builder -->
+        <div class="tt-grid-2 tt-grid-stress">
           <div class="tt-panel">
             <div class="tt-panel-head">
               <div class="tt-title-row">
@@ -802,7 +791,7 @@
                 <strong id="st-kpi-amt" class="tt-kpi-val qp-down">-$3.84M</strong>
               </div>
               <div class="tt-kpi-cell">
-                <span class="tt-kpi-label">STRESSED ES</span>
+                <span id="st-kpi-es-label" class="tt-kpi-label">STRESSED ES (1D)</span>
                 <strong id="st-kpi-es" class="tt-kpi-val qp-down">-4.92%</strong>
               </div>
               <div class="tt-kpi-cell">
@@ -810,6 +799,8 @@
                 <strong id="st-kpi-vol" class="tt-kpi-val">31.2%</strong>
               </div>
             </div>
+
+            <div id="stress-regime-note" class="tt-stress-note" hidden></div>
 
             <div class="tt-table-wrap">
               <table class="tt-table">

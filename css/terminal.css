@@ -493,11 +493,91 @@ html[data-theme="dark"] .tt-icon-moon {
   border-color: var(--fg-muted);
 }
 
-/* Add Ticker Form */
+/* Add Ticker Form & Custom Obsidian Autocomplete Dropdown */
 .tt-add-form {
   display: grid;
   grid-template-columns: 1fr 62px 28px;
   gap: 5px;
+  position: relative;
+}
+
+.tt-ticker-search-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.tt-ticker-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 292px;
+  max-height: 280px;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  box-shadow: var(--shadow-modal);
+  z-index: 90;
+}
+
+.tt-ticker-dropdown[hidden] {
+  display: none;
+}
+
+.tt-td-item {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  padding: 7px 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+
+.tt-td-item:last-child {
+  border-bottom: 0;
+}
+
+.tt-td-item:hover,
+.tt-td-item.is-active {
+  background: var(--bg-selected);
+}
+
+.tt-td-sym {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.tt-td-name {
+  font-size: 11px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tt-td-exch {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--fg-soft);
+  white-space: nowrap;
+}
+
+.tt-td-empty {
+  padding: 9px 10px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--fg-muted);
 }
 
 .tt-add-btn {
@@ -896,6 +976,23 @@ html[data-theme="dark"] .tt-icon-moon {
   grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
   border-bottom: 1px solid var(--border);
   min-width: 0;
+}
+
+.tt-grid-stress {
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+}
+
+.tt-stress-note {
+  padding: 8px 16px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--fg-muted);
+  line-height: 1.45;
+}
+
+.tt-stress-note[hidden] {
+  display: none;
 }
 
 .tt-grid-3 {

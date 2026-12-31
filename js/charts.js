@@ -130,6 +130,14 @@
   function renderVolatilityChart(container, histSeries, ewmaSeries, lambdaVal, lang, isoDates) {
     if (!container || !histSeries || !histSeries.length) return;
 
+    // Trim the initial 20-day EWMA / 21D rolling warm-up shelf so the plot starts cleanly
+    const warmup = histSeries.length > 40 ? 20 : 0;
+    const hSeries = warmup > 0 ? histSeries.slice(warmup) : histSeries;
+    const eSeries = warmup > 0 ? ewmaSeries.slice(warmup) : ewmaSeries;
+    const dDates = Array.isArray(isoDates) && isoDates.length === histSeries.length && warmup > 0
+      ? isoDates.slice(warmup)
+      : isoDates;
+
     mountResponsive(container, (W) => {
       const tr = lang === "tr";
       const H = 205;
@@ -141,7 +149,7 @@
       const plotH = H - padT - padB;
       const rightAxisX = padL + plotW;
 
-      const all = histSeries.concat(ewmaSeries);
+      const all = hSeries.concat(eSeries);
       const rawMin = Math.min.apply(null, all);
       const rawMax = Math.max.apply(null, all);
       const padSpan = Math.max(1.5, (rawMax - rawMin) * 0.14);
@@ -149,15 +157,15 @@
       const maxV = Math.ceil((rawMax + padSpan) * 2) / 2;
       const span = Math.max(1, maxV - minV);
 
-      const N = histSeries.length;
-      const dates = resolveDates(N, isoDates);
+      const N = hSeries.length;
+      const dates = resolveDates(N, dDates);
       const xAt = (i) => padL + (i / (N - 1)) * plotW;
       const yAt = (v) => padT + plotH - ((v - minV) / span) * plotH;
 
-      const pathHist = histSeries
+      const pathHist = hSeries
         .map((v, i) => `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`)
         .join(" ");
-      const pathEwma = ewmaSeries
+      const pathEwma = eSeries
         .map((v, i) => `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`)
         .join(" ");
 
@@ -173,8 +181,8 @@
         })
         .join("");
 
-      const lastEwma = ewmaSeries[N - 1];
-      const lastHist = histSeries[N - 1];
+      const lastEwma = eSeries[N - 1];
+      const lastHist = hSeries[N - 1];
       const lastY = Math.max(padT + 8, Math.min(padT + plotH - 8, yAt(lastEwma)));
       const tickCount = W > 520 ? 6 : 4;
       const xTicksHtml = buildXAxisTicks(dates, tickCount, xAt, H - 6, lang, N);
@@ -228,12 +236,12 @@
         vLine.setAttribute("x2", cx);
         vLine.style.display = "block";
         dot1.setAttribute("cx", cx);
-        dot1.setAttribute("cy", yAt(ewmaSeries[idx]).toFixed(1));
+        dot1.setAttribute("cy", yAt(eSeries[idx]).toFixed(1));
         dot1.style.display = "block";
         dot2.setAttribute("cx", cx);
-        dot2.setAttribute("cy", yAt(histSeries[idx]).toFixed(1));
+        dot2.setAttribute("cy", yAt(hSeries[idx]).toFixed(1));
         dot2.style.display = "block";
-        readout.innerHTML = `${fmtFullDate(dates[idx], lang)} · EWMA: <strong style="color:var(--fg);">${ewmaSeries[idx].toFixed(2)}%</strong> · ${tr ? "21G Vol" : "21D Roll"}: ${histSeries[idx].toFixed(2)}%`;
+        readout.innerHTML = `${fmtFullDate(dates[idx], lang)} · EWMA: <strong style="color:var(--fg);">${eSeries[idx].toFixed(2)}%</strong> · ${tr ? "21G Vol" : "21D Roll"}: ${hSeries[idx].toFixed(2)}%`;
       });
 
       hit.addEventListener("mouseleave", () => {

@@ -266,28 +266,31 @@
       });
     }
 
-    // Live API-backed Ticker Autocomplete inside the native <datalist id="ticker-suggestions">
+    // Custom Obsidian Live Ticker Autocomplete Dropdown ("SYM · Name · EXCH")
     const tickerInputEl = document.getElementById("add-ticker-input");
-    const tickerDatalistEl = document.getElementById("ticker-suggestions");
-    if (tickerInputEl && tickerDatalistEl) {
-      const defaultSuggestionItems = Array.from(tickerDatalistEl.querySelectorAll("option")).map((opt) => ({
-        symbol: opt.value,
-        label: opt.textContent || opt.value
-      }));
+    const tickerDropdownEl = document.getElementById("ticker-dropdown");
+    if (tickerInputEl && tickerDropdownEl) {
+      const DEFAULT_TICKER_ITEMS = [
+        { symbol: "NVDA", name: "NVIDIA Corp", exchange: "NASDAQ" },
+        { symbol: "AAPL", name: "Apple Inc", exchange: "NASDAQ" },
+        { symbol: "MSFT", name: "Microsoft Corp", exchange: "NASDAQ" },
+        { symbol: "SPY", name: "S&P 500 ETF", exchange: "NYSE" },
+        { symbol: "TLT", name: "20+ Yr US Treasury", exchange: "NASDAQ" },
+        { symbol: "GLD", name: "SPDR Gold Trust", exchange: "NYSE" },
+        { symbol: "SAP.DE", name: "SAP SE", exchange: "XETRA" },
+        { symbol: "THYAO.IS", name: "Turkish Airlines", exchange: "BIST" },
+        { symbol: "ASELS.IS", name: "Aselsan", exchange: "BIST" },
+        { symbol: "GARAN.IS", name: "Garanti BBVA", exchange: "BIST" },
+        { symbol: "TUPRS.IS", name: "Tupras", exchange: "BIST" },
+        { symbol: "BIMAS.IS", name: "BIM Stores", exchange: "BIST" },
+        { symbol: "KCHOL.IS", name: "Koc Holding", exchange: "BIST" },
+        { symbol: "PPF-TR", name: "TEFAS Money Market Fund", exchange: "TEFAS" }
+      ];
       const tickerSearchCache = new Map();
       let tickerSearchTimer = null;
       let tickerSearchAbort = null;
-
-      const renderDatalistOptions = (items) => {
-        const frag = document.createDocumentFragment();
-        items.forEach((item) => {
-          const opt = document.createElement("option");
-          opt.value = item.symbol;
-          opt.textContent = item.label;
-          frag.appendChild(opt);
-        });
-        tickerDatalistEl.replaceChildren(frag);
-      };
+      let currentDropdownItems = DEFAULT_TICKER_ITEMS;
+      let activeDropdownIdx = -1;
 
       const searchEndpointBase =
         window.THETAPANE_API_URL
@@ -296,20 +299,122 @@
           ? "http://localhost:8000"
           : "https://api.thetapane.com";
 
+      const closeTickerDropdown = () => {
+        tickerDropdownEl.hidden = true;
+        tickerInputEl.setAttribute("aria-expanded", "false");
+        activeDropdownIdx = -1;
+      };
+
+      const selectTickerItem = (item) => {
+        if (!item) return;
+        tickerInputEl.value = item.symbol;
+        closeTickerDropdown();
+        const wInput = document.getElementById("add-weight-input");
+        if (wInput) wInput.focus();
+      };
+
+      const renderTickerDropdown = (items, emptyMsg) => {
+        currentDropdownItems = items;
+        activeDropdownIdx = -1;
+        if (!items.length) {
+          if (emptyMsg) {
+            tickerDropdownEl.innerHTML = `<div class="tt-td-empty">${escapeHtml(emptyMsg)}</div>`;
+            tickerDropdownEl.hidden = false;
+            tickerInputEl.setAttribute("aria-expanded", "true");
+          } else {
+            closeTickerDropdown();
+          }
+          return;
+        }
+        tickerDropdownEl.innerHTML = items
+          .map(
+            (it, idx) => `
+            <button type="button" class="tt-td-item" role="option" data-td-idx="${idx}">
+              <span class="tt-td-sym">${escapeHtml(it.symbol)}</span>
+              <span class="tt-td-name">· ${escapeHtml(it.name)}</span>
+              <span class="tt-td-exch">${escapeHtml(it.exchange)}</span>
+            </button>
+          `
+          )
+          .join("");
+        tickerDropdownEl.hidden = false;
+        tickerInputEl.setAttribute("aria-expanded", "true");
+
+        tickerDropdownEl.querySelectorAll("[data-td-idx]").forEach((btn) => {
+          btn.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            const idx = Number(btn.getAttribute("data-td-idx"));
+            selectTickerItem(currentDropdownItems[idx]);
+          });
+        });
+      };
+
+      const highlightDropdownIdx = (nextIdx) => {
+        const btns = tickerDropdownEl.querySelectorAll(".tt-td-item");
+        if (!btns.length) return;
+        activeDropdownIdx = ((nextIdx % btns.length) + btns.length) % btns.length;
+        btns.forEach((b, i) => b.classList.toggle("is-active", i === activeDropdownIdx));
+        btns[activeDropdownIdx].scrollIntoView({ block: "nearest" });
+      };
+
+      tickerInputEl.addEventListener("focus", () => {
+        const q = tickerInputEl.value.trim();
+        if (!q) {
+          renderTickerDropdown(DEFAULT_TICKER_ITEMS);
+        } else if (tickerSearchCache.has(q.toLowerCase())) {
+          renderTickerDropdown(tickerSearchCache.get(q.toLowerCase()));
+        }
+      });
+
+      tickerInputEl.addEventListener("blur", () => {
+        setTimeout(closeTickerDropdown, 120);
+      });
+
+      tickerInputEl.addEventListener("keydown", (e) => {
+        if (tickerDropdownEl.hidden) return;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          highlightDropdownIdx(activeDropdownIdx + 1);
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          highlightDropdownIdx(activeDropdownIdx <= 0 ? currentDropdownItems.length - 1 : activeDropdownIdx - 1);
+        } else if (e.key === "Enter" && activeDropdownIdx >= 0 && currentDropdownItems[activeDropdownIdx]) {
+          e.preventDefault();
+          selectTickerItem(currentDropdownItems[activeDropdownIdx]);
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          closeTickerDropdown();
+        }
+      });
+
       tickerInputEl.addEventListener("input", () => {
         const q = tickerInputEl.value.trim();
         if (tickerSearchTimer) clearTimeout(tickerSearchTimer);
 
         if (!q) {
           if (tickerSearchAbort) tickerSearchAbort.abort();
-          renderDatalistOptions(defaultSuggestionItems);
+          if (document.activeElement === tickerInputEl) {
+            renderTickerDropdown(DEFAULT_TICKER_ITEMS);
+          } else {
+            closeTickerDropdown();
+          }
           return;
         }
 
         const cacheKey = q.toLowerCase();
+        // Immediate local filter while API responds
+        const localHits = DEFAULT_TICKER_ITEMS.filter(
+          (it) =>
+            it.symbol.toLowerCase().includes(cacheKey) ||
+            it.name.toLowerCase().includes(cacheKey) ||
+            it.exchange.toLowerCase().includes(cacheKey)
+        );
         if (tickerSearchCache.has(cacheKey)) {
-          renderDatalistOptions(tickerSearchCache.get(cacheKey));
+          renderTickerDropdown(tickerSearchCache.get(cacheKey));
           return;
+        }
+        if (localHits.length) {
+          renderTickerDropdown(localHits);
         }
 
         tickerSearchTimer = setTimeout(async () => {
@@ -323,15 +428,21 @@
             });
             if (!resp.ok) return;
             const data = await resp.json();
-            if (data && Array.isArray(data.results) && data.results.length > 0) {
+            if (data && Array.isArray(data.results)) {
               const items = data.results.map((r) => ({
                 symbol: r.symbol,
-                label: `${r.name} (${r.exchange})`
+                name: r.name || r.symbol,
+                exchange: r.exchange || "GLOBAL"
               }));
               tickerSearchCache.set(cacheKey, items);
-              // Only update if input still corresponds to this search
-              if (tickerInputEl.value.trim().toLowerCase() === cacheKey) {
-                renderDatalistOptions(items);
+              if (
+                document.activeElement === tickerInputEl &&
+                tickerInputEl.value.trim().toLowerCase() === cacheKey
+              ) {
+                renderTickerDropdown(
+                  items,
+                  state.lang === "tr" ? "Eşleşen sembol bulunamadı" : "No matching symbols"
+                );
               }
             }
           } catch (err) {
@@ -753,11 +864,17 @@
           calmar === null || !Number.isFinite(calmar)
             ? `<span style="color:var(--fg-muted);">—</span>`
             : `<span class="${calmar > 0 ? "qp-up" : calmar < 0 ? "qp-down" : ""}">${calmar > 0 ? "+" : ""}${calmar.toFixed(2)}</span>`;
+        const skewDesc =
+          snap.skewness < -0.15
+            ? tr ? "Sol kuyruk asimetrisi (negatif)" : "Left-tail asymmetry (negative)"
+            : snap.skewness > 0.15
+            ? tr ? "Sağ kuyruk asimetrisi (pozitif)" : "Right-tail asymmetry (positive)"
+            : tr ? "Yaklaşık simetrik dağılım" : "Near-symmetric distribution";
         const rows = [
           [
             tr ? "Çarpıklık (Skewness)" : "Portfolio Skewness",
             `<span class="${snap.skewness < -0.25 ? "qp-down" : snap.skewness > 0.05 ? "qp-up" : ""}">${snap.skewness > 0 ? "+" : ""}${snap.skewness.toFixed(2)}</span>`,
-            tr ? "Sol kuyruk asimetrisi" : "Left-tail asymmetry"
+            skewDesc
           ],
           [
             tr ? "Aşırı Basıklık (Excess Kurtosis)" : "Excess Kurtosis",
@@ -1068,8 +1185,32 @@
       kpiAmt.textContent = fmtMoney(active.totalAmt, true);
       kpiAmt.className = `tt-kpi-val ${active.totalAmt < 0 ? "qp-down" : "qp-up"}`;
 
+      const esLabelEl = document.getElementById("st-kpi-es-label");
+      if (esLabelEl) {
+        esLabelEl.textContent = tr
+          ? `STRESLİ ES (${state.horizon}G)`
+          : `STRESSED ES (${state.horizon}D)`;
+      }
       document.getElementById("st-kpi-es").textContent = `-${active.stressedEs975Pct.toFixed(2)}%`;
       document.getElementById("st-kpi-vol").textContent = `${active.stressedVolPct.toFixed(1)}%`;
+
+      const noteEl = document.getElementById("stress-regime-note");
+      if (noteEl) {
+        if (state.activeScenario === "rates2022") {
+          noteEl.hidden = false;
+          noteEl.textContent =
+            active.totalPct > 0
+              ? tr
+                ? "Gerçekleşen Oca–Eki 2022 dönem getirisi: BIST hisseleri 2022'de enflasyon rallisiyle USD bazlı dahi güçlü yükselerek ABD hisse ve tahvil kayıplarını telafi etti."
+                : "Realized Jan–Oct 2022 regime return: BIST equities rallied sharply in both nominal and USD terms during 2022, offsetting US equity and duration drawdowns."
+              : tr
+              ? "Gerçekleşen Oca–Eki 2022 (Fed +300 bps) dönemi: baz para birimine çevrilmiş pencere başı-sonu kümülatif getiri."
+              : "Realized Jan–Oct 2022 (Fed +300 bps) regime: cumulative window return (start-to-end) converted to base currency.";
+        } else {
+          noteEl.hidden = true;
+          noteEl.textContent = "";
+        }
+      }
 
       const stHead = document.getElementById("stress-table-head");
       const stBody = document.getElementById("stress-table-body");
